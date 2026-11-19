@@ -3,7 +3,7 @@
 <style>
 :root{--arr:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%231c1c24' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");--ink:#1c1c24;--mut:#7a7d8c;--ac:#6c4de0;--line:#e6e7ee;--bg:#f3f4f8;--g1:#f6eee9;--g2:#e9ecfb;--card:#fafafc;--glass:rgba(255,255,255,.7);--on:#e4e5ec;--ic:#eef;--inp:#fff;--hover:#f1f0fb;--dbar:#eceef5;--up:#2e7d32;--dn:#c62828;--tipbg:#fff;--errbg:#fdecea;--errfg:#8a1c1c;--h1:#dcebfb;--h2:#dcd3fa;--h3:#f7dbe8;--hb:#fafbfd;--sh:#0000000d;color-scheme:light}
 [data-theme=dark]{--arr:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23f1f2f6' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");--ink:#f1f2f6;--mut:#8e91a1;--ac:#9b82ff;--line:#2b2d38;--bg:#0e0f14;--g1:#1d1633;--g2:#101c2e;--card:#17181f;--glass:rgba(30,31,41,.72);--on:#2a2c3a;--ic:#27243d;--inp:#1f2029;--hover:#20212c;--dbar:#2a2c38;--up:#5fd08a;--dn:#ff7b86;--tipbg:#242530;--errbg:#3a1c1f;--errfg:#ffb4b4;--h1:rgba(58,110,170,.35);--h2:rgba(108,77,224,.42);--h3:rgba(228,96,122,.26);--hb:#191a23;--sh:#0006;color-scheme:dark}
-#tools{position:fixed;top:14px;right:16px;z-index:8;display:flex;gap:8px;align-items:center}#tools select{box-shadow:0 2px 10px #0003;background-color:var(--glass);font-weight:600}#lg{font:700 12px "Onest",sans-serif!important}#lg,#th,#gear{width:40px;height:40px;border-radius:50%;border:0;background:var(--glass);box-shadow:0 2px 10px #0003;color:var(--ink);font-size:18px;cursor:pointer;backdrop-filter:blur(8px)}
+#tools{position:fixed;top:12px;right:14px;z-index:8;display:flex;gap:8px;align-items:center;padding:5px;border-radius:999px;background:var(--glass);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 4px 20px #0002}#tools select{box-shadow:0 2px 10px #0003;background-color:var(--glass);font-weight:600}#lg{font:700 12px "Onest",sans-serif!important}#lg,#th,#gear{width:40px;height:40px;border-radius:50%;border:0;background:var(--glass);box-shadow:0 2px 10px #0003;color:var(--ink);font-size:18px;cursor:pointer;backdrop-filter:blur(8px)}
 *{box-sizing:border-box}body{margin:0;font:14px/1.4 "Onest",-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--bg) radial-gradient(900px 500px at 100% 0,var(--g1) 0,transparent 60%),radial-gradient(700px 500px at 0 100%,var(--g2) 0,transparent 60%) fixed}
 .wrap{padding:32px 36px;display:grid;grid-template-columns:210px minmax(0,1fr);gap:40px}
 .logo{font:700 68px/1 "Caveat",cursive;height:76px;display:flex;align-items:center;margin:0 0 14px 6px;letter-spacing:.02em}
@@ -19,7 +19,7 @@ select{appearance:none;-webkit-appearance:none;border:0;background:var(--inp) va
 .cap{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--mut)}.hr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;margin-top:16px}.hs b{font:300 clamp(22px,2.5vw,32px)/1.15 "Onest",sans-serif;display:block;white-space:nowrap}.hs small{white-space:nowrap}.hs small{display:block;color:var(--mut);font-size:12px;margin-top:6px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin:14px 0}
 .card{background:var(--card);border-radius:24px;padding:20px;box-shadow:0 2px 14px var(--sh)}.card.big{padding:24px}
-.card .cap{display:flex;align-items:center;gap:8px}.ic{width:28px;height:28px;border-radius:9px;background:var(--ic);display:grid;place-items:center;font-size:13px;color:var(--ac);letter-spacing:0}
+.card .cap{display:flex;align-items:center;gap:8px}.ic{min-width:28px;width:auto;padding:0 6px;height:28px;border-radius:9px;background:var(--ic);display:grid;place-items:center;font-size:13px;color:var(--ac);letter-spacing:0}
 .v{font-size:26px;font-weight:700;margin:12px 0 2px}.s{color:var(--mut);font-size:12px}
 .up{color:var(--up)}.dn{color:var(--dn)}
 .co{cursor:pointer;border:2px solid transparent;transition:.2s}.co:hover{transform:translateY(-2px)}.co.open{grid-column:1/-1;cursor:default}.co .ch{cursor:pointer}.chev{margin-left:auto;font-size:14px}@media(max-width:900px){.co .ch{grid-template-columns:1fr}}.det{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}.cols{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:14px}
@@ -54,7 +54,7 @@ h2{flex-wrap:wrap;gap:4px 8px}.tk{margin-left:0;flex-basis:100%}
 .sr{grid-template-columns:1fr;gap:4px}html,body{overflow-x:hidden}.hd{height:0;margin:0}main{min-width:0}
 .wrap{grid-template-columns:minmax(0,1fr);padding:68px 14px calc(96px + env(safe-area-inset-bottom));gap:12px}.auth .wrap{padding-top:90px}
 #mh{display:flex;position:fixed;top:0;left:0;right:0;height:56px;align-items:center;padding:0 14px;z-index:20;background:var(--glass);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
-#tools{top:9px;right:10px;gap:6px;z-index:26}#tools select{padding:8px 30px 8px 12px;font-size:13px;background-position:right 10px center}#lg,#th,#gear{width:38px;height:38px}#gear{display:grid;place-items:center;font-size:17px}
+#tools{top:9px;right:10px;gap:6px;z-index:26;padding:0;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}#tools select{padding:8px 30px 8px 12px;font-size:13px;background-position:right 10px center}#lg,#th,#gear{width:38px;height:38px}#gear{display:grid;place-items:center;font-size:17px}
 .logo{display:none}h2{min-height:0;margin:0 0 12px;font-size:22px}
 nav{display:flex;position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:25;padding:6px;border-radius:24px;box-shadow:0 8px 30px #0003;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 nav a{flex:1;min-width:0;flex-direction:column;justify-content:center;gap:3px;font-size:10px;padding:7px 2px;border-radius:16px;text-align:center}nav a svg{display:block}nav a span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}nav a .d{display:none}nav a .mm{display:inline}
@@ -62,7 +62,7 @@ nav a{flex:1;min-width:0;flex-direction:column;justify-content:center;gap:3px;fo
 .mv,.mc{display:none!important}
 .hero{padding:16px}.seg{flex-wrap:nowrap;overflow-x:auto;margin:0 -16px;padding:0 16px 4px;scrollbar-width:none}.seg::-webkit-scrollbar{display:none}.seg button{flex:none}
 .hr{grid-template-columns:1fr 1fr;gap:14px 10px;margin-top:14px}.hs{padding:0;border:0}.hs:first-child,.hs:nth-child(3){padding-left:0}.hs b{font-size:24px}.hs small{white-space:normal;font-size:11px}.hs .cap{margin-bottom:4px}
-.card{padding:14px;border-radius:20px}.card.big{padding:16px}.v{font-size:20px;margin:8px 0 2px}.card .cap{font-size:10px;letter-spacing:.08em;gap:6px}.ic{width:24px;height:24px;font-size:12px}.s{font-size:11px}
+.card{padding:14px;border-radius:20px}.card.big{padding:16px}.v{font-size:20px;margin:8px 0 2px}.card .cap{font-size:10px;letter-spacing:.08em;gap:6px}.ic{min-width:24px;width:auto;height:24px;font-size:11px}.s{font-size:11px}
 .grid,.grid[data-g=kpi],.grid[data-g=stat],.grid[data-g=infl],.grid[data-g=fx],.grid[data-g=growth],.grid[data-g=cpi]{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.blk{margin-bottom:12px}
 table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;white-space:nowrap}th,td{padding:10px 8px}
 .dr{grid-template-columns:minmax(0,1fr) auto!important;gap:6px 10px}.dr .dbar,.dr .sb{grid-column:1/-1;order:3}.dr .r{text-align:right;order:2}
@@ -75,7 +75,7 @@ table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;white-space
 <main id="main"><div class="hd"></div><div class="card">Загружаю данные…</div></main></div>
 <script src="calc.js"></script><script src="config.js"></script><script src="api.js"></script>
 <script>
-let lang=localStorage.lang||'ru';const LOC=()=>lang=='en'?'en-US':'ru-RU',LOCD=()=>lang=='en'?'en-GB':'ru-RU',DS=()=>lang=='en'?'.':',',SYMS={USD:'$',EUR:'€',BYN:'Br',RUB:'₽'},sym=()=>SYMS[st.cur]||'$';
+let lang=localStorage.lang||'ru';const LOC=()=>lang=='en'?'en-US':'ru-RU',LOCD=()=>lang=='en'?'en-GB':'ru-RU',DS=()=>lang=='en'?'.':',',SYMS={USD:'$',EUR:'€',BYN:'BYN',RUB:'₽'},sym=()=>SYMS[st.cur]||'$';
 const $=s=>document.querySelector(s),COL=['#6c4de0','#3aa6e8','#f0a35e','#e4607a','#4fbf8f','#9aa0b4'],MN=['янв','фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек'];
 const n0=x=>x==null?'—':Math.round(x).toLocaleString(LOC()),$$=x=>x==null?'—':n0(x)+'\u00a0'+sym(),n2=x=>x==null?'—':x.toLocaleString(LOC(),{minimumFractionDigits:2,maximumFractionDigits:2}),pc=x=>x==null?'—':(x>0?'+':'')+(x*100).toFixed(1).replace('.',DS())+'%',gc=x=>x==null?'':x>0?'up':'dn';
 const fm=x=>String(Math.round(x*10)/10).replace('.',DS()),mname=m=>MN[m.idx%12]+' '+Math.floor(m.idx/12),dt=d=>d.toLocaleDateString(LOCD());
@@ -119,9 +119,10 @@ async function loadCpi(){const c0=st.cur,KEY='cpi3_'+c0;let c;try{c=JSON.parse(l
  else{cpi=i=>Math.pow(1+st.i/100,i/12);cpiSrc='ручная ставка '+st.i+'%';cpiMeta={src:'ручная ставка',monthly:false}}}
 function calc(){D=Calc.compute(R,{hours:st.h,infl:st.i/100,fx,cpi})}
 function range(){const M=D.M;if(per=='all'||per=='now')return M;if(per=='12')return M.slice(-12);return M.filter(m=>Math.floor(m.idx/12)==+per)}
+function niceScale(v){let best=null;const k0=Math.floor(Math.log10(v));[k0-2,k0-1,k0].forEach(k=>[1,2,5,2.5,4,3,6,8].forEach(m=>{const s=m*Math.pow(10,k),n=Math.ceil(v/s-1e-9);if(n<3||n>6)return;if(!best||n*s<best.step*best.n*.95)best={step:s,n}}));return best||{step:v/4,n:4}}
 function nice(v){const e=Math.pow(10,Math.floor(Math.log10(v/4))),f=v/4/e;return(f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*e}
-function chart(ms,vis,main,k0){const W=CW(),H=main?250:200,pl=42,pb=22,pt=10,tot=m=>m.s.reduce((a,v,k)=>a+(vis[k]?v+m.p[k]:0),0),mx=nice(Math.max(1,...ms.map(tot))*(ms.length<=14?1.12:1.02))*4,bw=(W-pl)/ms.length,bwid=Math.min(bw*.7,48),y=v=>pt+(H-pt-pb)*(1-v/mx);let g='';
- for(let t=0;t<=4;t++){const v=mx*t/4;g+=`<line x1="${pl}" x2="${W}" y1="${y(v)}" y2="${y(v)}" style="stroke:var(--line)"/><text x="${pl-6}" y="${y(v)+4}" text-anchor="end">${n0(v)}</text>`}
+function chart(ms,vis,main,k0){const W=CW(),H=main?250:200,pb=22,pt=10,tot=m=>m.s.reduce((a,v,k)=>a+(vis[k]?v+m.p[k]:0),0),sc=niceScale(Math.max(1,...ms.map(tot))*(ms.length<=14?1.12:1.02)),mx=sc.step*sc.n,pl=Math.max(42,n0(mx).length*7.4+14),bw=(W-pl)/ms.length,bwid=Math.min(bw*.7,48),y=v=>pt+(H-pt-pb)*(1-v/mx);let g='';
+ for(let t=0;t<=sc.n;t++){const v=sc.step*t;g+=`<line x1="${pl}" x2="${W}" y1="${y(v)}" y2="${y(v)}" style="stroke:var(--line)"/><text x="${pl-6}" y="${y(v)+4}" text-anchor="end">${n0(v)}</text>`}
  ms.forEach((m,j)=>{const x=pl+j*bw;let a=0;D.C.forEach(c=>{if(!vis[c.k])return;[[m.s[c.k],1],[m.p[c.k],.4]].forEach(([v,o])=>{if(v>0){g+=`<rect class="bar" x="${x+(bw-bwid)/2}" y="${y(a+v)}" width="${bwid}" height="${y(a)-y(a+v)}" fill="${COL[c.k%6]}" opacity="${o}" rx="2"/>`;a+=v}})});
   if(ms.length<=14&&a>0)g+=`<text x="${x+bw/2}" y="${y(a)-6}" text-anchor="middle" style="fill:var(--ink);font-size:11px;font-weight:600;pointer-events:none">${n0(a)}</text>`;if(ms.length<=14||j%Math.ceil(ms.length/10)==0)g+=`<text x="${x+bw/2}" y="${H-5}" text-anchor="middle">${MN[m.idx%12]} ${String(Math.floor(m.idx/12)).slice(2)}</text>`;
   const tp=main?`<b>${mname(m)}</b><br>${$$(m.tot)}${m.prT>0?'<br>из них премии '+$$(m.prT):''}`:`<b>${mname(m)}</b><br>${$$(m.s[k0]+m.p[k0])}${m.p[k0]>0?'<br>из них премия '+$$(m.p[k0]):''}`;
@@ -197,8 +198,8 @@ function timeline(){const C=D.C,rows=R.filter(r=>!r.p),pr=R.filter(r=>r.p),d0=da
    g+=`<rect x="${a}" y="${cy}" width="${w}" height="${LH-14}" rx="8" fill="${col}" opacity="${r.a?1:.35}" style="stroke:var(--card)" stroke-width="1.5" data-tip="${qt(`<b>${c.name}</b><br>${dt(r.s)} — ${r.e?dt(r.e):'н.в.'}<br>${amx(r)} в мес.`)}"/>`+(w>56?`<text x="${a+w/2}" y="${cy+(LH-14)/2+4}" text-anchor="middle" style="fill:#fff;font-size:11px;font-weight:600;pointer-events:none">${n0(uu(r))} ${sym()}</text>`:'')});
   pr.filter(r=>r.c==c.name).forEach(r=>{const xx=x(dayOf(r.pay||r.e||r.s));g+=`<path d="M${xx} ${cy-3} l7 7 l-7 7 l-7 -7z" style="fill:var(--card)" stroke="${col}" stroke-width="2.5" data-tip="${qt(`<b>Премия · ${c.name}</b><br>${amx(r)}<br>${r.e?'за '+dt(r.s)+' — '+dt(r.e):'за год до '+dt(r.s)}${r.pay?'<br>выплачена '+dt(r.pay):''}`)}"/>`})});
  return`<svg viewBox="0 0 ${W} ${H}" width="100%">${g}</svg>`}
-function salChart(rate,real){const M=D.M,W=CW(),H=240,pl=42,pb=22,pt=10,mx=nice(Math.max(...real,...rate,1)*1.02)*4,bw=(W-pl)/M.length,y=v=>pt+(H-pt-pb)*(1-v/mx);let g='';
- for(let t=0;t<=4;t++){const v=mx*t/4;g+=`<line x1="${pl}" x2="${W}" y1="${y(v)}" y2="${y(v)}" style="stroke:var(--line)"/><text x="${pl-6}" y="${y(v)+4}" text-anchor="end">${n0(v)}</text>`}
+function salChart(rate,real){const M=D.M,W=CW(),H=240,pb=22,pt=10,sc=niceScale(Math.max(...real,...rate,1)*1.02),mx=sc.step*sc.n,pl=Math.max(42,n0(mx).length*7.4+14),bw=(W-pl)/M.length,y=v=>pt+(H-pt-pb)*(1-v/mx);let g='';
+ for(let t=0;t<=sc.n;t++){const v=sc.step*t;g+=`<line x1="${pl}" x2="${W}" y1="${y(v)}" y2="${y(v)}" style="stroke:var(--line)"/><text x="${pl-6}" y="${y(v)+4}" text-anchor="end">${n0(v)}</text>`}
  const pts=v=>M.map((m,j)=>`${pl+j*bw},${y(v[j])} ${pl+(j+1)*bw},${y(v[j])}`).join(' ');
  g+=`<polyline fill="none" stroke="#6c4de0" stroke-width="2.5" points="${pts(rate)}"/><polyline fill="none" stroke="#e4607a" stroke-width="2.5" stroke-dasharray="6 4" points="${pts(real)}"/>`;
  M.forEach((m,j)=>{if(m.idx%12==0)g+=`<text x="${pl+j*bw}" y="${H-5}" text-anchor="middle">${Math.floor(m.idx/12)}</text>`;
