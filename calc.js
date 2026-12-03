@@ -33,7 +33,7 @@ function compute(R,o){
  const sum=a=>a.reduce((x,y)=>x+y,0),avg=a=>a.length?sum(a)/a.length:null;
  const M=[];for(let i=0;i<n;i++){const s=cos.map((_,k)=>sal[k][i]),p=cos.map((_,k)=>pr[k][i]);M.push({i,idx:first+i,s,p,salT:sum(s),prT:sum(p),tot:sum(s)+sum(p),occ:sum(f.map(c=>c[i])),any:an[i]})}
  M.forEach((m,i)=>m.ma=avg(M.slice(Math.max(0,i-11),i+1).map(x=>x.tot)));
- const st=(a,b)=>{let mo=0,t=0,p=0,oc=0;M.forEach(m=>{if(m.idx>=a&&m.idx<=b){mo+=m.any;t+=m.tot;p+=m.prT;oc+=m.occ}});const am=mo>0?t/mo:null;return{mo,t,p,am,ay:am==null?null:am*12,hr:oc>0?t/(oc*H):null}};
+ const st=(a,b)=>{let mo=0,t=0,p=0,oc=0;M.forEach(m=>{if(m.idx>=a&&m.idx<=b){mo+=m.any;t+=m.tot;p+=m.prT;oc+=m.occ}});const am=mo>0?t/mo:null;return{mo,t,p,am,ay:am==null?null:am*12,hr:mo>0?t/(mo*H):null}};
  const g=(c,p)=>p>0&&c!=null?c/p-1:null,real=x=>x==null?null:(1+x)/(1+I)-1;
  const l12=st(cur-11,cur),p12=st(cur-23,cur-12),all=st(first,cur);l12.g=g(l12.am,p12.am);l12.r=rl(l12.g,cur-18,cur-6);
  const ys=[];for(let y=Math.floor(first/12);y<=now.getFullYear();y++){const s=st(y*12,y*12+11);s.y=y;ys.push(s)}
@@ -47,6 +47,6 @@ function compute(R,o){
  const today=UD(now),act=R.filter(r=>!r.p&&UD(r.s)<=today&&(!r.e||UD(r.e)>=today)),salNow=sum(act.map(r=>r.a*fx(r.cur,today))),nAct=new Set(act.map(r=>r.c)).size;
  const rec=M.reduce((a,m)=>m.tot>a.tot?m:a,M[0]);
  return{fx,f,M,C,first,cur,daySum:(a,b)=>{let s=0;for(let d=Math.max(a,fd);d<=Math.min(b,ed);d++)s+=dtot[d-fd];return s},l12,p12,all,ys,base,cagr,cagrR:base&&N>0&&cagr!=null?Math.pow((last.am/base.am)/(cp(last.y*12+5)/cp(base.y*12+5)),1/N)-1:null,avgG:avg(gg),avgR:avg(rr),
-  salNow,rateNow:nAct?salNow/(nAct*H):null,rec,longest:C.reduce((a,c)=>c.mo>a.mo?c:a,C[0])}}
+  salNow,rateNow:nAct?salNow/H:null,rec,longest:C.reduce((a,c)=>c.mo>a.mo?c:a,C[0])}}
 const api={rows,compute};if(typeof module!='undefined')module.exports=api;else root.Calc=api;
 })(this);
