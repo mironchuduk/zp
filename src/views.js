@@ -376,7 +376,7 @@ function cos() {
     .map((c) => {
       const o = ex.has(c.k),
         col = COL[c.k % 6];
-      return `<div class="card co ${o ? 'open' : ''}" style="border-color:${col}55"><div class="ch" data-co="${c.k}"><div class="cap"><i class="dot" style="background:${col}"></i>${c.name}<span class="chev">${o ? '▴' : '▾'}</span></div><div class="v">${$$(c.t)}</div><div class="s">${dt(c.from)} — ${c.open ? 'н.в.' : dt(c.to)} · ${fm(c.mo)} мес.<br>${(c.share * 100).toFixed(1).replace('.', DS())}% дохода · премии ${$$(c.pr)} (${pct(c.t ? c.pr / c.t : 0)})</div><div class="s" style="margin-top:10px;color:var(--ink)">${$$(c.am)} в мес. · ${$$(c.ay)} в год · ${n2(c.hr)} ${sym()}/ч</div></div>${o ? det(c) : ''}</div>`;
+      return `<div class="card co ${o ? 'open' : ''}" style="border-color:${col}55"><div class="ch" data-co="${c.k}"><div class="cap"><i class="dot" style="background:${col}"></i>${c.name}<span class="chev">${o ? '▴' : '▾'}</span></div><div class="v">${$$(c.t)}</div><div class="s">${c.from ? dt(c.from) + ' — ' + (c.open ? 'н.в.' : dt(c.to)) + ' · ' + fm(c.mo) + ' мес.' : 'Только премии'}<br>${(c.share * 100).toFixed(1).replace('.', DS())}% дохода · премии ${$$(c.pr)} (${pct(c.t ? c.pr / c.t : 0)})</div><div class="s" style="margin-top:10px;color:var(--ink)">${$$(c.am)} в мес. · ${$$(c.ay)} в год · ${n2(c.hr)} ${sym()}/ч</div></div>${o ? det(c) : ''}</div>`;
     })
     .join('')}</div>`;
 }

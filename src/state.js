@@ -1,3 +1,6 @@
+function positive(value, fallback) {
+  return Number.isFinite(+value) && +value > 0 ? +value : fallback;
+}
 let lang = localStorage.lang || 'ru';
 const LOC = () => (lang == 'en' ? 'en-US' : 'ru-RU'),
   LOCD = () => (lang == 'en' ? 'en-GB' : 'ru-RU'),
@@ -24,9 +27,9 @@ let R,
   hide = new Set(),
   ex = new Set(),
   st = {
-    h: +localStorage.h || 168.7,
+    h: positive(localStorage.h, 168.7),
     i: +localStorage.i || 3,
-    d: +localStorage.d || 21,
+    d: positive(localStorage.d, 21),
     cur: localStorage.cur || 'USD',
   };
 $('#h').value = st.h;
@@ -35,9 +38,13 @@ $('#d').value = st.d;
 ['h', 'i', 'd'].forEach(
   (k) =>
     ($('#' + k).onchange = (e) => {
+      if (k !== 'i' && !(+e.target.value > 0)) {
+        e.target.value = st[k];
+        return;
+      }
       st[k] = +e.target.value;
       localStorage[k] = st[k];
-      calc();
+      if (D) calc();
       draw();
     }),
 );

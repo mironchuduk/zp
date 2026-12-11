@@ -17,7 +17,7 @@ async function fxArr(need, minD) {
     } catch (e) {
       ch = null;
     }
-    if (!ch || !ch.d) ch = { d: {} };
+    if (!ch?.d || !(ch.d[ch.lo] > 0) || !(ch.d[ch.hi] > 0)) ch = { d: {} };
     const from = ch.lo && minD >= ch.lo ? Math.max(minD, ch.hi - 3) : minD;
     try {
       for (let a = from; a <= today; a += 360) {
@@ -27,14 +27,16 @@ async function fxArr(need, minD) {
           );
         if (!r.ok) throw new Error(r.status);
         (await r.json()).forEach((x) => {
-          ch.d[dayOf(new Date(x.Date))] = x.Cur_OfficialRate / SC[c];
+          const rate = x.Cur_OfficialRate / SC[c];
+          if (Number.isFinite(rate) && rate > 0) ch.d[dayOf(new Date(x.Date))] = rate;
         });
       }
+      if (!(ch.d[minD] > 0 && ch.d[today] > 0)) throw Error('Missing exchange rates');
       ch.lo = Math.min(ch.lo || minD, minD);
       ch.hi = today;
       localStorage['fx_' + c] = JSON.stringify(ch);
     } catch (e) {
-      if (!Object.keys(ch.d).length)
+      if (!Object.keys(ch.d).length || !(ch.lo <= minD && ch.hi >= today))
         throw new Error(
           'Не удалось получить курсы НБ РБ для ' +
             c +
@@ -57,8 +59,7 @@ async function fxArr(need, minD) {
       }
       arr[i] = last;
     }
-    const f = arr.find((v) => v > 0);
-    for (let i = 0; i < N && !arr[i]; i++) arr[i] = f;
+    if (arr.some((v) => !Number.isFinite(v) || v <= 0)) throw Error('Invalid exchange rates');
     A[c] = arr;
   }
   return { A, lo, N, lastD };

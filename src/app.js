@@ -91,9 +91,9 @@ function applySettings(s) {
   Object.entries(s).forEach(([k, v]) => {
     localStorage[k] = v;
   });
-  st.h = +localStorage.h || 168.7;
+  st.h = positive(localStorage.h, 168.7);
   st.i = +localStorage.i || 3;
-  st.d = +localStorage.d || 21;
+  st.d = positive(localStorage.d, 21);
   st.cur = localStorage.cur || 'USD';
   $('#h').value = st.h;
   $('#i').value = st.i;
@@ -104,25 +104,41 @@ function applySettings(s) {
   applyLang();
   lastSnap = snap();
 }
-async function rebuild() {
-  R = ENT.map(toRow);
+let reportVersion = 0,
+  reportMessage = '',
+  csvRows = null;
+function rebuild() {
   MK = null;
-  if (!R.length) {
-    D = null;
+  return refreshReport(ENT.map(toRow));
+}
+async function refreshReport(rows) {
+  const version = ++reportVersion;
+  R = Calc.started(rows);
+  D = null;
+  updTime = null;
+  $('#upd').textContent = '';
+  delete $('#upd').dataset.ni;
+  reportMessage = rows.length && !R.length ? 'Нет записей с наступившей датой начала' : '';
+  draw();
+  if (!R.length) return;
+  let convert;
+  try {
+    convert = await getFx(R);
+  } catch {
+    if (version !== reportVersion) return;
+    reportMessage = 'Курсы недоступны. Выберите другую валюту или повторите загрузку.';
     draw();
     return;
   }
-  try {
-    fx = await getFx(R);
-  } catch (e) {
-    fx = () => 1;
-  }
+  if (version !== reportVersion) return;
   try {
     await loadCpi();
-  } catch (e) {}
+  } catch {}
+  if (version !== reportVersion) return;
+  fx = convert;
   loadedAt = new Date();
   calc();
-  updTime = new Date().toLocaleTimeString(LOC(), { hour: '2-digit', minute: '2-digit' });
+  updTime = loadedAt.toLocaleTimeString(LOC(), { hour: '2-digit', minute: '2-digit' });
   setUpd();
   draw();
 }
@@ -365,6 +381,8 @@ $('#lo').onclick = async () => {
   await Api.logout();
   ME = null;
   ENT = [];
+  reportVersion++;
+  reportMessage = '';
   R = [];
   D = null;
   showAuth();
@@ -448,6 +466,16 @@ function draw() {
   }
   if (ME && view == 'data') {
     $('#main').innerHTML = T(dataView());
+    return;
+  }
+  if (!D && reportMessage) {
+    $('#main').innerHTML =
+      '<div class="hd"></div><div class="card">' +
+      T(reportMessage) +
+      '<div class="tb"><button class="btn" id="retryReport">' +
+      T('Повторить загрузку') +
+      '</button></div></div>';
+    $('#retryReport').onclick = () => loadReport();
     return;
   }
   if (!D) {
@@ -600,19 +628,11 @@ cs.value = st.cur;
 cs.onchange = async () => {
   st.cur = cs.value;
   localStorage.cur = st.cur;
-  if (!R) return;
-  try {
-    fx = await getFx(R);
-  } catch (e) {
-    fx = () => 1;
-  }
-  try {
-    await loadCpi();
-  } catch (e) {}
-  calc();
-  draw();
-  setUpd();
+  if (ME || !useApi()) await loadReport();
 };
+function loadReport() {
+  return ME ? rebuild() : csvRows ? refreshReport(csvRows) : loadCsv();
+}
 document.addEventListener('click', (e) => {
   const t = e.target,
     k = t.closest('[data-k]'),
@@ -681,16 +701,8 @@ async function loadCsv() {
       throw new Error(
         'Таблица недоступна (код ' + r.status + '). Проверьте публикацию листа и ссылку в config.js',
       );
-    R = Calc.rows(await r.text());
-    loadedAt = new Date();
-    fx = await getFx(R);
-    try {
-      await loadCpi();
-    } catch (e) {}
-    calc();
-    updTime = new Date().toLocaleTimeString(LOC(), { hour: '2-digit', minute: '2-digit' });
-    setUpd();
-    draw();
+    csvRows = Calc.rows(await r.text());
+    await refreshReport(csvRows);
   } catch (e) {
     $('#main').innerHTML = T(
       `<div class="hd"></div><div class="err"><b>Не удалось загрузить данные.</b><br>${e.message}</div>`,
