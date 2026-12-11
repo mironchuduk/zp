@@ -1345,3 +1345,9 @@ svg {
     grid-template-columns: 1fr;
   }
 }
+
+.hs b,
+.v,
+svg[data-income] text {
+  font-variant-numeric: tabular-nums;
+}

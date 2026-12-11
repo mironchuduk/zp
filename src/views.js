@@ -49,6 +49,12 @@ function incomeTip(m, parts, total) {
     .join('');
   return `<div class="income-tip"><b>${mname(m)}</b>${rows}<div class="income-total"><span>Итого</span><strong>${money(total)}</strong></div></div>`;
 }
+function barPath([left, right, top, bottom, radius]) {
+  const edge = radius
+    ? `V${top + radius} Q${left} ${top} ${left + radius} ${top} H${right - radius} Q${right} ${top} ${right} ${top + radius}`
+    : `V${top} H${right}`;
+  return `M${left} ${bottom} ${edge} V${bottom} Z`;
+}
 function chart(ms, vis, main) {
   const W = CW(),
     H = main ? 250 : 200,
@@ -61,11 +67,12 @@ function chart(ms, vis, main) {
     bw = (W - pl) / ms.length,
     bwid = Math.min(bw * 0.7, 48),
     y = (v) => pt + (H - pt - pb) * (1 - v / mx);
-  let g = '';
+  let g = '<g class="income-axis">';
   for (let t = 0; t <= sc.n; t++) {
     const v = sc.step * t;
     g += `<line x1="${pl}" x2="${W}" y1="${y(v)}" y2="${y(v)}" style="stroke:var(--line)"/><text x="${pl - 6}" y="${y(v) + 4}" text-anchor="end">${n0(v)}</text>`;
   }
+  g += '</g>';
   ms.forEach((m, j) => {
     const x = pl + j * bw;
     const parts = incomeParts(m, vis);
@@ -79,19 +86,17 @@ function chart(ms, vis, main) {
       // Leave even the smallest payments visible.
       const gap = index ? Math.min(1.2, (bottom - top) / 3) : 0;
       const radius = index === parts.length - 1 ? Math.min(3, bwid / 2, bottom - top - gap) : 0;
-      const edge = radius
-        ? `V${top + radius} Q${left} ${top} ${left + radius} ${top} H${right - radius} Q${right} ${top} ${right} ${top + radius}`
-        : `V${top} H${right}`;
-      g += `<path class="bar" d="M${left} ${bottom - gap} ${edge} V${bottom - gap} Z" fill="${color}" opacity="${opacity}"/>`;
+      const bounds = [left, right, top, bottom - gap, radius];
+      g += `<path class="bar" data-plot="${m.idx}-${index}" data-bounds="${bounds}" d="${barPath(bounds)}" fill="${color}" opacity="${opacity}"/>`;
     });
     if (ms.length <= 14 && a > 0)
-      g += `<text x="${x + bw / 2}" y="${y(a) - 6}" text-anchor="middle" style="fill:var(--ink);font-size:11px;font-weight:600;pointer-events:none">${n0(a)}</text>`;
+      g += `<text data-plot="${m.idx}" data-bounds="${x + bw / 2},${y(a) - 6}" x="${x + bw / 2}" y="${y(a) - 6}" text-anchor="middle" style="fill:var(--ink);font-size:11px;font-weight:600;pointer-events:none">${n0(a)}</text>`;
     if (ms.length <= 14 || j % Math.ceil(ms.length / 10) == 0)
       g += `<text x="${x + bw / 2}" y="${H - 5}" text-anchor="middle">${MN[m.idx % 12]} ${String(Math.floor(m.idx / 12)).slice(2)}</text>`;
     const tp = incomeTip(m, parts, a);
     g += `<rect ${main ? `data-i="${m.i}"` : ''} data-m="1" data-tip="${esc(tp)}" x="${x}" y="0" width="${bw}" height="${H - pb}" fill="${main && sel == m.i ? '#6c4de022' : 'transparent'}"/>`;
   });
-  return `<svg viewBox="0 0 ${W} ${H}" width="100%">${g}</svg>`;
+  return `<svg data-income="${main ? 'main' : vis.indexOf(true)}" viewBox="0 0 ${W} ${H}" width="100%">${g}</svg>`;
 }
 const pct = (x) => (x * 100).toFixed(1).replace('.', DS()) + '%';
 function dist(ms) {
