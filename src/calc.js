@@ -403,21 +403,39 @@
     };
   }
 
+  function livePeriods({ day, date, progress }) {
+    const year = date.getFullYear(),
+      month = date.getMonth();
+    const monday = day - ((day + 3) % 7);
+    const period = (start, end) => ({
+      start,
+      end,
+      progress: (workdays(start, day - 1) + progress) / workdays(start, end),
+    });
+    return {
+      week: period(monday, monday + 6),
+      month: period(day - date.getDate() + 1, Date.UTC(year, month + 1, 0) / 86400000),
+      year: period(Date.UTC(year, 0, 1) / 86400000, Date.UTC(year, 11, 31) / 86400000),
+    };
+  }
+
   function liveTotals(report, clock) {
-    const { day, date, progress } = clock;
+    const { day, progress } = clock;
+    const periods = livePeriods(clock);
     const full = report.daySum(day, day);
     const today = full * progress;
     const since = (start) => report.daySum(start, day - 1) + today;
     return {
       today,
       full,
-      week: since(day - ((day + 3) % 7)),
-      month: since(day - date.getDate() + 1),
-      year: since(Date.UTC(date.getFullYear(), 0, 1) / 86400000),
+      periods,
+      week: since(periods.week.start),
+      month: since(periods.month.start),
+      year: since(periods.year.start),
     };
   }
 
-  const api = { minskTime, liveTotals, rows, compute, workdays, started, salaryOverlaps };
+  const api = { minskTime, livePeriods, liveTotals, rows, compute, workdays, started, salaryOverlaps };
   if (typeof module != 'undefined') module.exports = api;
   else root.Calc = api;
 })(this);

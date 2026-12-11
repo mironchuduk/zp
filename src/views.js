@@ -1014,6 +1014,13 @@ function loadingSkeleton(section) {
 
 function live() {
   const en = lang === 'en';
+  const { week } = Calc.livePeriods(Calc.minskTime());
+  const range = new Intl.DateTimeFormat(LOCD(), { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  const labels = [
+    range.formatRange(new Date(week.start * 86400000), new Date(week.end * 86400000)),
+    reportDate.toLocaleDateString(LOCD(), { month: 'long', year: 'numeric' }),
+    reportDate.getFullYear(),
+  ];
   const periods = en ? ['This week', 'This month', 'This year'] : ['За неделю', 'За месяц', 'За год'];
   return `<h2>${en ? 'Live earnings' : 'Счётчик дохода'}</h2>
     <section class="hero earnings">
@@ -1023,8 +1030,17 @@ function live() {
       <progress id="live-progress" max="1" aria-label="${en ? 'Workday' : 'Рабочий день'}"></progress>
       <div class="live-head"><span>10:00</span><span id="live-percent"></span><span>18:00</span></div>
     </section>
-    <div class="grid live-grid">${['week', 'month', 'year'].map((key, i) => `<div class="card"><div class="cap">${periods[i]}</div><div class="live-money" id="live-${key}"></div></div>`).join('')}</div>
-    <p class="s">${en ? 'Monday to Friday, 10:00–18:00 Minsk time (UTC+3). Daily earnings include allocated bonuses and side jobs. The week starts on Monday.' : 'Пн–пт, 10:00–18:00 по Минску (UTC+3). В дневную сумму входят доли премий и подработок. Неделя начинается в понедельник.'}</p>`;
+    <div class="grid live-grid">${['week', 'month', 'year']
+      .map(
+        (
+          key,
+          i,
+        ) => `<div class="card"><div class="cap">${periods[i]}</div><div class="live-money" id="live-${key}"></div>
+    <progress id="progress-${key}" max="1" aria-label="${periods[i]} · ${labels[i]}"></progress>
+    <div class="live-head"><span>${labels[i]}</span><span id="percent-${key}"></span></div></div>`,
+      )
+      .join('')}</div>
+    <p class="s">${en ? 'Monday to Friday, 10:00–18:00 Minsk time (UTC+3). Daily earnings include allocated bonuses and side jobs. Bars show elapsed working time. The week starts on Monday.' : 'Пн–пт, 10:00–18:00 по Минску (UTC+3). В дневную сумму входят доли премий и подработок. Шкалы показывают долю прошедшего рабочего времени. Неделя начинается в понедельник.'}</p>`;
 }
 
 function tickLive() {
@@ -1044,6 +1060,10 @@ function tickLive() {
     (en ? 'Minsk' : 'Минск') + ' · ' + new Date(clock.seconds * 1000).toISOString().slice(11, 19);
   $('#live-progress').value = clock.progress;
   $('#live-percent').textContent = Math.floor(clock.progress * 100) + '%';
+  for (const [key, period] of Object.entries(totals.periods)) {
+    $('#progress-' + key).value = period.progress;
+    $('#percent-' + key).textContent = Math.floor(period.progress * 100) + '%';
+  }
   for (const key of ['today', 'week', 'month', 'year']) {
     const digits = key === 'today' ? 4 : 2;
     $('#live-' + key).textContent =
