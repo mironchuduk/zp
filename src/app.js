@@ -408,6 +408,7 @@ document.addEventListener('keydown', (e) => {
 });
 $('#lo').onclick = async () => {
   await Api.logout();
+  selectView('home');
   ME = null;
   ENT = [];
   reportVersion++;
@@ -613,7 +614,7 @@ document.addEventListener(
 );
 document.addEventListener('click', (e) => {
   if (e.target.closest && e.target.closest('.logo,.mlogo') && (ME || !useApi())) {
-    view = 'home';
+    selectView('home');
     sel = null;
     document.body.classList.remove('sheet');
     if (typeof window != 'undefined') scrollTo(0, 0);
@@ -707,7 +708,7 @@ document.addEventListener('click', (e) => {
     draw();
   } else if (y && y.dataset.y) {
     per = y.dataset.y;
-    view = 'home';
+    selectView('home');
     sel = null;
     draw();
   } else if (t.dataset.i != null) {

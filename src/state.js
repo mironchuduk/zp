@@ -21,7 +21,7 @@ const fm = (x) => String(Math.round(x * 10) / 10).replace('.', DS()),
   dt = (d) => d.toLocaleDateString(LOCD());
 let R,
   D,
-  view = 'home',
+  view = initialView(),
   per = 'now',
   sel = null,
   hide = new Set(),
@@ -48,11 +48,23 @@ $('#d').value = st.d;
       draw();
     }),
 );
+// Keep the section on reload without affecting other tabs or the Back button.
+function initialView() {
+  const saved = history.state?.zpView;
+  if (saved === 'data' && !window.CFG?.api) return 'home';
+  return [...document.querySelectorAll('#nav [data-v]')].some((item) => item.dataset.v === saved)
+    ? saved
+    : 'home';
+}
+function selectView(next) {
+  view = next;
+  history.replaceState({ ...history.state, zpView: next }, '');
+}
 $('#nav').onclick = (e) => {
   const nv = e.target.closest('[data-v]');
   if (nv) {
     MKerr = null;
-    view = nv.dataset.v;
+    selectView(nv.dataset.v);
     document.body.classList.remove('sheet');
     if (typeof window != 'undefined') scrollTo(0, 0);
     draw();
