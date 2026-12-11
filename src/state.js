@@ -1,0 +1,55 @@
+let lang = localStorage.lang || 'ru';
+const LOC = () => (lang == 'en' ? 'en-US' : 'ru-RU'),
+  LOCD = () => (lang == 'en' ? 'en-GB' : 'ru-RU'),
+  DS = () => (lang == 'en' ? '.' : ','),
+  SYMS = { USD: '$', EUR: '€', BYN: 'BYN', RUB: '₽' },
+  sym = () => SYMS[st.cur] || '$';
+const $ = (s) => document.querySelector(s),
+  COL = ['#6c4de0', '#3aa6e8', '#f0a35e', '#e4607a', '#4fbf8f', '#9aa0b4'],
+  MN = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+const n0 = (x) => (x == null ? '—' : Math.round(x).toLocaleString(LOC())),
+  $$ = (x) => (x == null ? '—' : n0(x) + '\u00a0' + sym()),
+  n2 = (x) =>
+    x == null ? '—' : x.toLocaleString(LOC(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+  pc = (x) => (x == null ? '—' : (x > 0 ? '+' : '') + (x * 100).toFixed(1).replace('.', DS()) + '%'),
+  gc = (x) => (x == null ? '' : x > 0 ? 'up' : 'dn');
+const fm = (x) => String(Math.round(x * 10) / 10).replace('.', DS()),
+  mname = (m) => MN[m.idx % 12] + ' ' + Math.floor(m.idx / 12),
+  dt = (d) => d.toLocaleDateString(LOCD());
+let R,
+  D,
+  view = 'home',
+  per = 'now',
+  sel = null,
+  hide = new Set(),
+  ex = new Set(),
+  st = {
+    h: +localStorage.h || 168.7,
+    i: +localStorage.i || 3,
+    d: +localStorage.d || 21,
+    cur: localStorage.cur || 'USD',
+  };
+$('#h').value = st.h;
+$('#i').value = st.i;
+$('#d').value = st.d;
+['h', 'i', 'd'].forEach(
+  (k) =>
+    ($('#' + k).onchange = (e) => {
+      st[k] = +e.target.value;
+      localStorage[k] = st[k];
+      calc();
+      draw();
+    }),
+);
+$('#nav').onclick = (e) => {
+  const nv = e.target.closest('[data-v]');
+  if (nv) {
+    MKerr = null;
+    view = nv.dataset.v;
+    document.body.classList.remove('sheet');
+    if (typeof window != 'undefined') scrollTo(0, 0);
+    draw();
+  }
+};
+const card = (ic, l, v, s, c = '') =>
+  `<div class="card" data-cid="${l}"><span class="mc"><b data-mc="-1">‹</b><b data-mc="1">›</b><i class="gc" title="Перетащить">⠿</i></span><div class="cap"><span class="ic">${ic}</span>${l}</div><div class="v ${c}">${v}</div><div class="s">${s || ''}</div></div>`;

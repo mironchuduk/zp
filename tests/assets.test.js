@@ -1,0 +1,17 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+test('Локальные ресурсы доступны при публикации в подкаталоге', () => {
+  const root = path.resolve(__dirname, '..');
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  for (const [, url] of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
+    if (/^(https?:|data:|#)/.test(url)) continue;
+    assert.ok(!url.startsWith('/'), url);
+    const file = path.join(root, url);
+    assert.ok(fs.statSync(file).isFile(), url);
+    if (url.endsWith('.js')) new vm.Script(fs.readFileSync(file, 'utf8'), { filename: url });
+  }
+});

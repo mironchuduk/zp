@@ -1,0 +1,701 @@
+let updTime = null;
+const pop = $('#pop');
+let popFor = null;
+function showPop(el, pin) {
+  pop.textContent = el.dataset.ni;
+  pop.style.display = 'block';
+  const r = el.getBoundingClientRect(),
+    w = pop.offsetWidth,
+    h = pop.offsetHeight,
+    x = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), innerWidth - w - 8);
+  let y = r.bottom + 8;
+  if (y + h > innerHeight - 8) y = Math.max(8, r.top - h - 8);
+  pop.style.left = x + 'px';
+  pop.style.top = y + 'px';
+  popFor = pin ? el : null;
+}
+const hidePop = () => {
+  pop.style.display = 'none';
+  popFor = null;
+};
+document.addEventListener('click', (e) => {
+  const n = e.target.closest && e.target.closest('[data-ni]');
+  if (n) {
+    popFor === n ? hidePop() : showPop(n, true);
+  } else hidePop();
+});
+document.addEventListener('mouseover', (e) => {
+  const n = e.target.closest && e.target.closest('[data-ni]');
+  if (n && !popFor) showPop(n, false);
+});
+document.addEventListener('mouseout', (e) => {
+  const n = e.target.closest && e.target.closest('[data-ni]');
+  if (n && !popFor) hidePop();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key == 'Escape') {
+    hidePop();
+    if (sel != null) {
+      sel = null;
+      draw();
+    }
+  }
+});
+if (typeof window != 'undefined') addEventListener('scroll', hidePop, true);
+let ME = null,
+  ENT = [],
+  authMode = 'login',
+  formId = null,
+  lastSnap = '';
+const useApi = () => typeof Api != 'undefined' && Api.enabled(),
+  esc = (s) =>
+    String(s).replace(
+      /[&<>"']/g,
+      (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
+    ),
+  pdate = (s) => {
+    const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    return m ? new Date(+m[1], m[2] - 1, +m[3]) : null;
+  },
+  fdot = (s) => (s ? s.split('-').reverse().join('.') : ''),
+  fdl = (s) => (s ? dt(pdate(s)) : '—'),
+  ymd = (d) =>
+    d
+      ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+      : '',
+  toRow = (e) => ({
+    id: e.id,
+    c: esc(e.company),
+    craw: e.company,
+    gig: e.type == 'Подработка',
+    p: e.type == 'Премия',
+    s: pdate(e.start),
+    e: pdate(e.end),
+    a: +e.amount,
+    cur: e.currency || 'USD',
+    pay: pdate(e.payDate),
+  }),
+  snap = () =>
+    JSON.stringify(
+      Object.fromEntries(
+        Object.keys(localStorage)
+          .filter((k) => /^(h|i|d|cur|lang|theme)$|^ord_|^oc_/.test(k))
+          .sort()
+          .map((k) => [k, localStorage[k]]),
+      ),
+    );
+function applySettings(s) {
+  Object.keys(localStorage)
+    .filter((k) => /^(h|i|d|cur|lang|theme)$|^ord_|^oc_/.test(k))
+    .forEach((k) => delete localStorage[k]);
+  Object.entries(s).forEach(([k, v]) => {
+    localStorage[k] = v;
+  });
+  st.h = +localStorage.h || 168.7;
+  st.i = +localStorage.i || 3;
+  st.d = +localStorage.d || 21;
+  st.cur = localStorage.cur || 'USD';
+  $('#h').value = st.h;
+  $('#i').value = st.i;
+  $('#d').value = st.d;
+  $('#cur').value = st.cur;
+  lang = localStorage.lang || 'ru';
+  setTheme(localStorage.theme || document.documentElement.dataset.theme || 'light');
+  applyLang();
+  lastSnap = snap();
+}
+async function rebuild() {
+  R = ENT.map(toRow);
+  MK = null;
+  if (!R.length) {
+    D = null;
+    draw();
+    return;
+  }
+  try {
+    fx = await getFx(R);
+  } catch (e) {
+    fx = () => 1;
+  }
+  try {
+    await loadCpi();
+  } catch (e) {}
+  loadedAt = new Date();
+  calc();
+  updTime = new Date().toLocaleTimeString(LOC(), { hour: '2-digit', minute: '2-digit' });
+  setUpd();
+  draw();
+}
+async function startWith(j) {
+  ME = j.user;
+  ENT = j.entries || [];
+  $('#whoe').textContent = ME.email;
+  document.body.classList.remove('auth');
+  applySettings(j.settings || {});
+  await rebuild();
+}
+function showAuth() {
+  document.body.classList.add('auth');
+  const reg = authMode == 'register';
+  $('#main').innerHTML =
+    T(`<div class="card big auth-card"><div class="logo" style="margin:0">zp</div><div class="tabs"><button class="btn ${reg ? 'sec' : ''}" data-act="tab" data-m="login">Вход</button><button class="btn ${reg ? '' : 'sec'}" data-act="tab" data-m="register">Регистрация</button></div>
+ <div class="fi"><label>Эл. почта</label><input id="a_email" type="email" autocomplete="username"></div><div class="fi"><label>Пароль</label><input id="a_pass" type="password" autocomplete="${reg ? 'new-password' : 'current-password'}"></div>${reg ? '<div class="fi"><label>Код приглашения</label><input id="a_inv" autocomplete="off"></div>' : ''}
+ <div class="msg" id="amsg"></div><button class="btn" data-act="auth" style="width:100%">${reg ? 'Зарегистрироваться' : 'Войти'}</button></div>`);
+}
+async function doAuth() {
+  const em = $('#a_email').value,
+    pw = $('#a_pass').value,
+    reg = authMode == 'register';
+  $('#amsg').textContent = '';
+  await startWith(reg ? await Api.register(em, pw, $('#a_inv').value) : await Api.login(em, pw));
+}
+function handleErr(err) {
+  const m = T(err.message || 'Ошибка сервера');
+  if (err.code == 'auth' && ME) {
+    Api.clear();
+    ME = null;
+    showAuth();
+    const a = $('#amsg');
+    if (a) a.textContent = m;
+    return;
+  }
+  const t = document.querySelector('#fmsg') || document.querySelector('#amsg');
+  if (t) t.textContent = m;
+  else alert(m);
+}
+const emptyHtml = () =>
+  `<h2>Обзор</h2><div class="card big"><div class="cap">Записей пока нет</div><div class="s" style="margin:10px 0 14px">Добавьте первую запись, чтобы увидеть аналитику.</div><div class="tb"><button class="btn" data-act="add">+ Добавить запись</button>${CFG.csv ? '<button class="btn sec" data-act="import">Импорт из Google Таблицы</button>' : ''}</div></div>`;
+function dataView() {
+  const L = ENT.slice().sort((a, b) => (b.start < a.start ? -1 : b.start > a.start ? 1 : 0)),
+    am = (v) => (Number.isInteger(+v) ? n0(v) : n2(v));
+  return `<h2>Данные</h2><div class="tb"><button class="btn" data-act="add">+ Добавить запись</button>${CFG.csv ? '<button class="btn sec" data-act="import">Импорт из Google Таблицы</button>' : ''}<button class="btn sec" data-act="export">Экспорт CSV</button></div>
+ <div class="card big" style="overflow-x:auto">${L.length ? `<table><tr><th>Компания</th><th>Тип</th><th>Начало</th><th>Конец</th><th>Сумма</th><th>Валюта</th><th>Дата выплаты</th><th></th></tr>${L.map((e) => `<tr><td><b>${esc(e.company)}</b></td><td>${esc(e.type)}${e.hours ? '<br><small>' + Number(e.hours) + ' × ' + Number(e.rate) + '</small>' : ''}</td><td>${fdl(e.start)}</td><td>${fdl(e.end)}</td><td>${am(e.amount)}</td><td>${e.currency}</td><td>${fdl(e.payDate)}</td><td style="white-space:nowrap"><button class="ic2" data-act="edit" data-id="${e.id}">✎</button><button class="ic2" data-act="del" data-id="${e.id}">✕</button></td></tr>`).join('')}</table>` : '<div class="s">Записей пока нет</div>'}</div>`;
+}
+function openForm(id) {
+  formId = id || null;
+  const e = id ? ENT.find((x) => x.id == id) : { type: 'Зарплата', currency: st.cur || 'USD' },
+    cos = [...new Set(ENT.map((x) => x.company))],
+    o = (a, v) => a.map((x) => `<option${x == v ? ' selected' : ''}>${x}</option>`).join(''),
+    m = document.createElement('div');
+  m.className = 'modal';
+  m.id = 'modal';
+  m.innerHTML = T(`<div class="mbox"><div class="cap">${id ? 'Редактировать запись' : 'Новая запись'}</div>
+ <div class="fi" style="margin-top:14px"><label>Компания</label><input id="f_company" list="f_cl" maxlength="100" value="${esc(e.company || '')}"><datalist id="f_cl">${cos.map((c) => `<option value="${esc(c)}">`).join('')}</datalist></div>
+ <div class="fr"><div class="fi"><label>Тип</label><select id="f_type">${o(['Зарплата', 'Премия', 'Подработка'], e.type)}</select></div><div class="fi"><label>Валюта</label><select id="f_cur">${o(['USD', 'EUR', 'BYN', 'RUB'], e.currency || 'USD')}</select></div></div>
+ <div class="fr"><div class="fi"><label>Начало</label><input id="f_start" type="date" value="${e.start || ''}"></div><div class="fi"><label>Конец</label><input id="f_end" type="date" value="${e.end || ''}"></div></div>
+ <div id="gig">
+ <div class="fi"><label for="f_mode">Оплата</label><select id="f_mode"><option value="fixed">За весь срок</option><option value="hour">По часам</option></select></div>
+ <div class="fr" id="hourly"><div class="fi"><label for="f_hours">Часы</label><input id="f_hours" type="number" step="any" min="0"></div>
+ <div class="fi"><label for="f_rate">Ставка в час</label><input id="f_rate" type="number" step="any" min="0"></div></div></div>
+ <div class="fr"><div class="fi"><label>Сумма</label><input id="f_amount" type="number" step="any" min="0" value="${e.amount ?? ''}"></div><div class="fi"><label>Дата выплаты</label><input id="f_pay" type="date" value="${e.payDate || ''}"></div></div>
+ <div class="s" id="split" aria-live="polite"></div><div class="s" id="standard">Зарплата: даты периода и сумма за месяц; пустой «Конец» значит «работаю сейчас». Премия: период, за который она выдана; «Дата выплаты» нужна, чтобы пересчитать по курсу.</div><div class="msg" id="fmsg"></div>
+ <div class="tb" style="margin:14px 0 0"><button class="btn" data-act="save">Сохранить</button><button class="btn sec" data-act="cancel">Отмена</button>${id ? '<button class="btn sec" data-act="del2" style="margin-left:auto;color:var(--dn)">Удалить</button>' : ''}</div></div>`);
+  document.body.appendChild(m);
+  const field = (k) => $('#f_' + k),
+    type = field('type'),
+    amount = field('amount');
+  [...type.options].forEach((opt, i) => (opt.value = ['Зарплата', 'Премия', 'Подработка'][i]));
+  type.value = e.type;
+  field('mode').value = e.hours ? 'hour' : 'fixed';
+  field('hours').value = e.hours || '';
+  field('rate').value = e.rate || '';
+  let fixed = amount.value;
+  function preview() {
+    const gig = type.value == 'Подработка',
+      hour = gig && field('mode').value == 'hour';
+    $('#gig').hidden = !gig;
+    $('#standard').hidden = gig;
+    $('#hourly').style.display = hour ? 'grid' : 'none';
+    if (!amount.readOnly) fixed = amount.value;
+    amount.readOnly = hour;
+    const h = +field('hours').value,
+      r = +field('rate').value;
+    if (hour) amount.value = h > 0 && r > 0 ? (h * r).toFixed(2) : '';
+    else if (amount.value !== fixed) amount.value = fixed;
+    const start = field('start').value,
+      end = field('end').value || start;
+    const days = Calc.workdays(Date.parse(start) / 86400000, Date.parse(end) / 86400000);
+    $('#split').textContent = !gig
+      ? ''
+      : (lang == 'en'
+          ? 'Mon–Fri only. Leave the end blank for one day.'
+          : 'Только пн–пт. Для одного дня оставьте конец пустым.') +
+        (days > 0 && +amount.value > 0
+          ? ' ' +
+            (lang == 'en' ? 'Workdays' : 'Рабочих дней') +
+            ' · ' +
+            days +
+            ' · ≈ ' +
+            n2(+amount.value / days) +
+            ' ' +
+            field('cur').value +
+            (lang == 'en' ? ' per day' : ' в день')
+          : '');
+  }
+  m.addEventListener('input', preview);
+  m.addEventListener('change', preview);
+  preview();
+}
+const closeForm = () => {
+  const m = document.getElementById && document.getElementById('modal');
+  if (m && m.remove) m.remove();
+  formId = null;
+};
+async function saveForm() {
+  const g = (k) => $('#f_' + k).value,
+    ent = {
+      id: formId,
+      company: g('company').trim(),
+      type: g('type'),
+      currency: g('cur'),
+      start: g('start'),
+      end: g('end'),
+      amount: g('amount'),
+      payDate: g('pay'),
+    };
+  if (ent.type == 'Подработка') {
+    ent.end = ent.end || ent.start;
+    if (ent.start > ymd(new Date())) throw Error('Начало в будущем');
+    if (g('mode') == 'hour') {
+      ent.hours = +g('hours');
+      ent.rate = +g('rate');
+      if (!(ent.hours > 0 && ent.rate > 0)) throw Error('Проверьте часы и ставку');
+    }
+    if (!(Number.isFinite(+ent.amount) && +ent.amount > 0)) throw Error('Введите положительную сумму');
+  }
+  if (!ent.company) throw new Error('Укажите компанию');
+  if (!ent.start) throw new Error('Укажите дату начала');
+  if (ent.amount === '') throw new Error('Введите сумму');
+  if (ent.end && ent.end < ent.start) throw new Error('Дата конца раньше начала');
+  if (
+    ent.type == 'Подработка' &&
+    !Calc.workdays(Date.parse(ent.start) / 86400000, Date.parse(ent.end) / 86400000)
+  )
+    throw Error(lang == 'en' ? 'Include at least one weekday.' : 'Выберите хотя бы один рабочий день.');
+  const j = await Api.save(ent);
+  ENT = j.entries;
+  closeForm();
+  await rebuild();
+}
+async function doImport() {
+  const r = await fetch(CFG.csv, { cache: 'no-store' });
+  if (!r.ok) throw new Error('Таблица недоступна');
+  const list = Calc.rows(await r.text()).map((x) => ({
+    company: x.c,
+    hours: x.hours,
+    rate: x.rate,
+    type: x.gig ? 'Подработка' : x.p ? 'Премия' : 'Зарплата',
+    start: ymd(x.s),
+    end: ymd(x.e),
+    amount: x.a,
+    currency: x.cur,
+    payDate: ymd(x.pay),
+  }));
+  if (!confirm(T('Импортировать записей:') + ' ' + list.length + '?')) return;
+  const j = await Api.importAll(list);
+  ENT = j.entries;
+  await rebuild();
+}
+function doExport() {
+  const q = (s) => '"' + String(s ?? '').replace(/"/g, '""') + '"',
+    L = [
+      'Компания,Тип,Начало,Конец,Сумма,Валюта,Дата выплаты,Часы,Ставка',
+      ...ENT.map((e) =>
+        [
+          q(e.company),
+          e.type,
+          fdot(e.start),
+          fdot(e.end),
+          e.amount,
+          e.currency,
+          fdot(e.payDate),
+          e.hours || '',
+          e.rate || '',
+        ].join(','),
+      ),
+    ],
+    a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\ufeff' + L.join('\n')], { type: 'text/csv' }));
+  a.download = 'zp-data.csv';
+  a.click();
+}
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest && e.target.closest('[data-act]');
+  if (!b) return;
+  const a = b.dataset.act,
+    id = b.dataset.id,
+    busy = ['auth', 'save', 'import', 'del', 'del2'].includes(a),
+    t0 = b.textContent;
+  if (busy) {
+    b.classList.add('busy');
+    if (a == 'auth') b.textContent = T(authMode == 'register' ? 'Регистрируем…' : 'Входим…');
+  }
+  try {
+    if (a == 'add') openForm();
+    else if (a == 'edit') openForm(id);
+    else if (a == 'cancel') closeForm();
+    else if (a == 'save') await saveForm();
+    else if (a == 'del' || a == 'del2') {
+      if (confirm(T('Удалить эту запись?'))) {
+        const j = await Api.remove(id || formId);
+        ENT = j.entries;
+        closeForm();
+        await rebuild();
+      }
+    } else if (a == 'import') await doImport();
+    else if (a == 'export') doExport();
+    else if (a == 'auth') await doAuth();
+    else if (a == 'tab') {
+      authMode = b.dataset.m;
+      showAuth();
+    }
+  } catch (err) {
+    handleErr(err);
+  } finally {
+    if (busy && b.isConnected) {
+      b.classList.remove('busy');
+      if (a == 'auth') b.textContent = t0;
+    }
+  }
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key == 'Enter' && e.target.closest && e.target.closest('.auth-card')) doAuth().catch(handleErr);
+});
+$('#lo').onclick = async () => {
+  await Api.logout();
+  ME = null;
+  ENT = [];
+  R = [];
+  D = null;
+  showAuth();
+};
+{
+  const iv = setInterval(() => {
+    if (!ME) return;
+    const s = snap();
+    if (s !== lastSnap) {
+      lastSnap = s;
+      Api.saveSettings(JSON.parse(s)).catch(() => {});
+    }
+  }, 4000);
+  if (iv && iv.unref) iv.unref();
+}
+async function bootBackend() {
+  if (!Api.token()) {
+    showAuth();
+    return;
+  }
+  try {
+    await startWith(await Api.boot());
+  } catch (e) {
+    if (e.code == 'auth') {
+      Api.clear();
+      showAuth();
+    } else
+      $('#main').innerHTML = T(
+        `<div class="hd"></div><div class="err"><b>Не удалось загрузить данные.</b><br>${esc(e.message)}</div>`,
+      );
+  }
+}
+const load = () => (useApi() ? bootBackend() : loadCsv());
+let TK = null,
+  TKbusy = false;
+async function loadTicker() {
+  const today = dayOf(new Date());
+  TK = { ...(await fxArr(['USD', 'EUR', 'RUB'], today - 14)), today };
+}
+const tkb = (c, d) => (c == 'BYN' ? 1 : TK.A[c][Math.min(Math.max(d - TK.lo, 0), TK.N - 1)]);
+function tickerHtml() {
+  if (!TK) return '';
+  const b = st.cur,
+    d = TK.today,
+    pv = d - 7,
+    f = (v) =>
+      (v < 0.1 ? v.toFixed(4) : v < 10 ? v.toFixed(3) : v < 100 ? v.toFixed(2) : v.toFixed(1)).replace(
+        '.',
+        DS(),
+      );
+  return `<span class="tk"><span>1 ${b} =</span>${['USD', 'EUR', 'BYN', 'RUB']
+    .filter((c) => c != b)
+    .map((c) => {
+      const v = tkb(b, d) / tkb(c, d),
+        p = tkb(b, pv) / tkb(c, pv);
+      return `<span class="tkc" data-tip="${qt(`<b>${dstr(d)}</b><br>1 ${b} = ${f(v)} ${c}<br>за неделю: ${pc(v / p - 1)}`)}">${f(v)} ${c}</span>`;
+    })
+    .join('')}</span>`;
+}
+const startTicker = () => {
+  TKbusy = true;
+  loadTicker()
+    .then(() => {
+      TKbusy = false;
+      if (view == 'home') draw();
+    })
+    .catch(() => {
+      TKbusy = false;
+      TK = false;
+    });
+};
+function draw() {
+  hidePop();
+  hideTip();
+  document.querySelectorAll('nav a').forEach((a) => (a.className = a.dataset.v == view ? 'on' : ''));
+  {
+    const nd = $('#navdata'),
+      wh = $('#who');
+    if (nd) nd.style.display = ME ? '' : 'none';
+    if (wh) wh.style.display = ME ? '' : 'none';
+  }
+  if (ME && view == 'data') {
+    $('#main').innerHTML = T(dataView());
+    return;
+  }
+  if (!D) {
+    $('#main').innerHTML =
+      ME && !ENT.length
+        ? T(emptyHtml())
+        : '<div class="hd"></div><div class="card"><span class="spin"></span>' +
+          T('Загружаю данные') +
+          '…</div>';
+    return;
+  }
+  if (view == 'home' && TK === null && !TKbusy) startTicker();
+  $('#main').innerHTML = T({ home, cos, years, career, market }[view]());
+  const p = $('#per');
+  if (p) {
+    p.value = per;
+    p.onchange = (e) => {
+      per = e.target.value;
+      sel = null;
+      draw();
+    };
+  }
+  cardOrder();
+}
+const tip = $('#tip'),
+  th = $('#th');
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  localStorage.theme = t;
+  th.textContent = t == 'dark' ? '☀' : '☾';
+  document.querySelector('meta[name=theme-color]').content = t == 'dark' ? '#0e0f14' : '#f3f4f8';
+}
+th.onclick = () => setTheme(document.documentElement.dataset.theme == 'dark' ? 'light' : 'dark');
+setTheme(document.documentElement.dataset.theme || 'light');
+let curHit = null;
+function clearMark() {
+  document.querySelectorAll('.hl').forEach((n) => n.remove());
+  if (curHit && curHit.classList) curHit.classList.remove('act');
+  curHit = null;
+}
+function mark(el) {
+  if (!el.dataset.m || !el.ownerSVGElement) return;
+  const x = +el.getAttribute('x') + +el.getAttribute('width') / 2,
+    y0 = +el.getAttribute('y'),
+    y1 = y0 + +el.getAttribute('height');
+  let g = `<line class="hl" x1="${x}" x2="${x}" y1="${y0}" y2="${y1}"/>`;
+  if (el.dataset.hy != null)
+    g += `<circle class="hl" cx="${x}" cy="${el.dataset.hy}" r="4.5" fill="${el.dataset.hc || '#6c4de0'}"/>`;
+  if (el.dataset.hy2 != null)
+    g += `<circle class="hl" cx="${x}" cy="${el.dataset.hy2}" r="4.5" fill="${el.dataset.hc2 || '#e4607a'}"/>`;
+  el.ownerSVGElement.insertAdjacentHTML('beforeend', g);
+  el.classList.add('act');
+  curHit = el;
+}
+function showTip(el, cx, cy, touch) {
+  tip.innerHTML = el.dataset.tip;
+  tip.style.display = 'block';
+  const w = tip.offsetWidth || 180,
+    h = tip.offsetHeight || 70;
+  let x, y;
+  if (touch) {
+    x = Math.min(Math.max(8, cx - w / 2), innerWidth - w - 8);
+    y = cy - h - 18;
+    if (y < 8) y = cy + 26;
+  } else {
+    x = cx + 14;
+    y = cy + 14;
+    if (x + w > innerWidth - 8) x = Math.max(8, cx - 14 - w);
+    if (y + h > innerHeight - 8) y = Math.max(8, cy - 14 - h);
+  }
+  tip.style.left = x + 'px';
+  tip.style.top = y + 'px';
+  if (el !== curHit) {
+    clearMark();
+    mark(el);
+    if (!curHit) curHit = el;
+  }
+}
+const hideTip = () => {
+  tip.style.display = 'none';
+  clearMark();
+};
+document.addEventListener(
+  'touchmove',
+  (e) => {
+    const t = e.touches[0],
+      el = document.elementFromPoint(t.clientX, t.clientY);
+    if (el && el.dataset && el.dataset.tip && el.dataset.m) showTip(el, t.clientX, t.clientY, true);
+  },
+  { passive: true },
+);
+document.addEventListener('click', (e) => {
+  if (e.target.closest && e.target.closest('.logo,.mlogo') && (ME || !useApi())) {
+    view = 'home';
+    sel = null;
+    document.body.classList.remove('sheet');
+    if (typeof window != 'undefined') scrollTo(0, 0);
+    draw();
+  }
+});
+$('#gear').onclick = (e) => {
+  e.stopPropagation();
+  document.body.classList.toggle('sheet');
+};
+document.addEventListener('click', (e) => {
+  const t = e.target;
+  if (t.closest && !t.closest('.set') && !t.closest('#gear')) document.body.classList.remove('sheet');
+  if (typeof matchMedia == 'undefined' || !matchMedia('(hover:none)').matches) return;
+  const x = t.dataset && t.dataset.tip;
+  if (x) showTip(t, e.clientX, e.clientY, true);
+  else hideTip();
+});
+const lg = $('#lg'),
+  cs = $('#cur');
+function trStatic() {
+  if (typeof NodeFilter == 'undefined') return;
+  const w = document.createTreeWalker(document.querySelector('aside'), NodeFilter.SHOW_TEXT);
+  let n;
+  while ((n = w.nextNode())) {
+    if (['upd', 'whoe'].includes(n.parentNode.id) || !n.nodeValue.trim()) continue;
+    if (n.__ru == null) n.__ru = n.nodeValue;
+    n.nodeValue = T(n.__ru);
+  }
+}
+function setUpd() {
+  if (!updTime) return;
+  $('#upd').textContent = T('Обновлено') + ' ' + updTime;
+  {
+    const tx =
+        (fxUsed ? T('Курсы НБ РБ, всё в') + ' ' + st.cur + '. ' : '') + T('Инфляция:') + ' ' + T(cpiSrc),
+      e0 = $('#upd');
+    if (e0.dataset) e0.dataset.ni = tx;
+    else e0.title = tx;
+  }
+}
+function applyLang() {
+  MN.splice(0, 12, ...(lang == 'en' ? MNe : MNr));
+  lg.textContent = lang == 'en' ? 'RU' : 'EN';
+  document.documentElement.lang = lang;
+  trStatic();
+  setUpd();
+  draw();
+}
+lg.onclick = () => {
+  lang = lang == 'en' ? 'ru' : 'en';
+  localStorage.lang = lang;
+  applyLang();
+};
+cs.value = st.cur;
+cs.onchange = async () => {
+  st.cur = cs.value;
+  localStorage.cur = st.cur;
+  if (!R) return;
+  try {
+    fx = await getFx(R);
+  } catch (e) {
+    fx = () => 1;
+  }
+  try {
+    await loadCpi();
+  } catch (e) {}
+  calc();
+  draw();
+  setUpd();
+};
+document.addEventListener('click', (e) => {
+  const t = e.target,
+    k = t.closest('[data-k]'),
+    y = t.closest('[data-y]'),
+    co = t.closest('[data-co]'),
+    pb = t.closest('[data-p]'),
+    rb = t.closest('[data-rp]'),
+    cb = t.closest('[data-cp]');
+  if (cb) {
+    const q = cb.dataset.cp.split(':');
+    cpp[q[0]] = q[1];
+    draw();
+  } else if (rb) {
+    rp = rb.dataset.rp;
+    draw();
+  } else if (pb) {
+    per = pb.dataset.p;
+    sel = null;
+    draw();
+  } else if (k) {
+    const i = +k.dataset.k;
+    hide.has(i) ? hide.delete(i) : hide.add(i);
+    draw();
+  } else if (co) {
+    const i = +co.dataset.co;
+    ex.has(i) ? ex.delete(i) : ex.add(i);
+    draw();
+  } else if (y && y.dataset.y) {
+    per = y.dataset.y;
+    view = 'home';
+    sel = null;
+    draw();
+  } else if (t.dataset.i != null) {
+    sel = sel == +t.dataset.i ? null : +t.dataset.i;
+    draw();
+  } else if (sel != null && !(t.closest && t.closest('#det'))) {
+    sel = null;
+    draw();
+  }
+});
+document.addEventListener('mousemove', (e) => {
+  const x = e.target.dataset && e.target.dataset.tip;
+  if (!x) {
+    hideTip();
+    return;
+  }
+  showTip(e.target, e.clientX, e.clientY, false);
+});
+async function loadCsv() {
+  try {
+    if (location.protocol == 'file:')
+      throw new Error(
+        'Страница открыта как файл на компьютере. Браузер так не пускает к данным из интернета. Откройте сайт по адресу GitHub Pages (https://...github.io/...).',
+      );
+    let r;
+    try {
+      r = await fetch(CFG.csv, { cache: 'no-store' });
+    } catch (e) {
+      throw new Error(
+        'Браузер не смог получить таблицу (сеть, блокировщик рекламы или Google отклонил запрос). <a href="' +
+          CFG.csv +
+          '" target="_blank">Откройте ссылку на таблицу напрямую</a>: должен скачаться или показаться CSV. Если там ошибка, лист не опубликован как CSV.',
+      );
+    }
+    if (!r.ok)
+      throw new Error(
+        'Таблица недоступна (код ' + r.status + '). Проверьте публикацию листа и ссылку в config.js',
+      );
+    R = Calc.rows(await r.text());
+    loadedAt = new Date();
+    fx = await getFx(R);
+    try {
+      await loadCpi();
+    } catch (e) {}
+    calc();
+    updTime = new Date().toLocaleTimeString(LOC(), { hour: '2-digit', minute: '2-digit' });
+    setUpd();
+    draw();
+  } catch (e) {
+    $('#main').innerHTML = T(
+      `<div class="hd"></div><div class="err"><b>Не удалось загрузить данные.</b><br>${e.message}</div>`,
+    );
+  }
+}
+applyLang();
+load();
