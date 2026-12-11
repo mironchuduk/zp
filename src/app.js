@@ -118,7 +118,7 @@ let reportVersion = 0,
   reportMessage = '',
   csvRows = null;
 function rebuild(keepView = false) {
-  MK = null;
+  if (!keepView) MK = null;
   return refreshReport(ENT.map(toRow), keepView);
 }
 async function refreshReport(rows, keepView = false) {
@@ -502,6 +502,7 @@ const startTicker = () => {
     });
 };
 function draw() {
+  cancelAnimationFrame(currencyFrame);
   clearInterval(liveTimer);
   if (D && dayOf(reportDate) !== dayOf(reportNow())) return loadReport();
   renderView();
@@ -679,55 +680,207 @@ lg.onclick = () => {
   applyLang();
 };
 cs.value = st.cur;
-// Animate only standalone amounts. Dates, percentages and chart labels stay intact.
-function moneyFields() {
-  const fields = document.querySelectorAll('#main .hs b, #main .v, #main .live-money');
-  return Array.from(fields, (el) => {
-    const text = el.textContent;
-    const match = /^(-?[\d\s.,]+?)\s+(BYN|[$€₽])$/.exec(text);
-    if (!match || el.childElementCount) return null;
-    const raw = match[1].replace(/\s/g, '');
-    const value = Number(lang === 'en' ? raw.replaceAll(',', '') : raw.replace(',', '.'));
-    const digits = raw.split(DS())[1]?.length || 0;
-    return { el, text, value, digits };
-  });
+// Match fields by their place within a card or row, even when companies change rank.
+function motionKey(el) {
+  const parts = [];
+  while (el && el.id !== 'main') {
+    const key = el.dataset.motion ?? el.dataset.cid ?? el.dataset.b ?? el.id;
+    parts.push(key ? el.localName + ':' + key : Array.prototype.indexOf.call(el.parentNode.children, el));
+    el = el.parentElement;
+  }
+  return JSON.stringify(parts);
+}
+
+function numericFields() {
+  const result = new Map();
+  if (view === 'data') return result;
+  const walker = document.createTreeWalker($('#main'), NodeFilter.SHOW_TEXT);
+  const token = /[+-]?\d+(?:[\u00a0\u202f, ]\d{3})*(?:[.,]\d+)?/g;
+  const decimal = DS();
+  let node;
+  while ((node = walker.nextNode())) {
+    const text = node.data;
+    if (!/\d/.test(text)) continue;
+    const el = node.parentElement;
+    if (el.closest('button,select,[data-plot],.income-axis,.cap,.seg,.live-head,.tk>span:first-child'))
+      continue;
+    const bare = el.matches('.hs:first-child small, tr[data-y] td:nth-child(6)');
+    const matches = [];
+    for (const m of text.matchAll(token)) {
+      const end = m.index + m[0].length;
+      const tail = text.slice(end);
+      if (/^\s*BYN\s*\(≈/.test(tail)) continue;
+      const percent = /^%/.test(tail);
+      const money = /^\s*(?:[$€₽]|BYN\b)/.test(tail);
+      if (!percent && !money && !(bare && !tail.trim()) && !el.matches('.tkc') && text[m.index - 1] !== '×')
+        continue;
+      const raw = m[0].replace(/\s/g, '');
+      const value = Number(decimal === ',' ? raw.replace(',', '.') : raw.replaceAll(',', ''));
+      if (!Number.isFinite(value)) continue;
+      matches.push({
+        start: m.index,
+        end,
+        value,
+        digits: raw.split(decimal)[1]?.length || 0,
+        signed: m[0][0] === '+',
+        kind: percent ? 'percent' : money ? 'money' : 'rate',
+      });
+    }
+    if (!matches.length) continue;
+    const index = Array.prototype.indexOf.call(el.childNodes, node);
+    result.set(motionKey(el) + ':' + index, { node, text, matches });
+  }
+  return result;
+}
+
+function numberSteps(before, after, steps) {
+  const formats = new Map();
+  for (const [key, { node, text, matches }] of after) {
+    const old = before.get(key);
+    if (!old || old.text === text || old.matches.length !== matches.length) continue;
+    const edits = [];
+    matches.forEach(({ start, end, value, digits, signed, kind }, i) => {
+      const prev = old.matches[i];
+      if (prev.kind !== kind || prev.value === value) return;
+      const id = digits + ':' + signed;
+      if (!formats.has(id))
+        formats.set(
+          id,
+          new Intl.NumberFormat(LOC(), {
+            minimumFractionDigits: digits,
+            maximumFractionDigits: digits,
+            signDisplay: signed ? 'exceptZero' : 'auto',
+          }),
+        );
+      edits.push({ start, end, from: prev.value, to: value, format: formats.get(id) });
+    });
+    if (!edits.length) continue;
+    steps.push((t) => {
+      if (t === 1) {
+        node.data = text;
+        return;
+      }
+      let out = '',
+        cursor = 0;
+      for (const { start, end, from, to, format } of edits) {
+        out += text.slice(cursor, start) + format.format(from + (to - from) * t);
+        cursor = end;
+      }
+      node.data = out + text.slice(cursor);
+    });
+  }
+}
+
+// Step charts and donut segments keep the same topology across currencies.
+function chartGeometry() {
+  const result = new Map();
+  for (const el of document.querySelectorAll('#main .salary-chart polyline, #main .dist circle')) {
+    const attrs = el.localName === 'circle' ? ['stroke-dasharray', 'stroke-dashoffset'] : ['points'];
+    for (const attr of attrs) {
+      const text = el.getAttribute(attr);
+      result.set(motionKey(el) + attr, { el, attr, text, values: text.split(/[ ,]+/).map(Number) });
+    }
+  }
+  return result;
+}
+
+const currencyDuration = 760;
+let currencyFrame;
+function currencySnapshot() {
+  const plots = new Map();
+  for (const el of document.querySelectorAll('#main [data-plot]')) {
+    const key = el.ownerSVGElement.dataset.income + ':' + el.dataset.plot;
+    plots.set(key, { el, bounds: el.dataset.bounds.split(',').map(Number) });
+  }
+  return {
+    plots,
+    axes: [...document.querySelectorAll('#main .income-axis')],
+    amounts: numericFields(),
+    geometry: chartGeometry(),
+    shares: new Map(
+      [...document.querySelectorAll('#main .dbar span, #main .sb span')].map((el) => [motionKey(el), el]),
+    ),
+  };
 }
 
 function animateCurrency(before) {
-  const items = [];
-  moneyFields().forEach((field, i) => {
-    const old = before[i];
-    if (!old || !field || old.value === field.value || !Number.isFinite(old.value + field.value)) return;
-    const format = new Intl.NumberFormat(LOC(), {
-      minimumFractionDigits: field.digits,
-      maximumFractionDigits: field.digits,
+  const after = currencySnapshot();
+  const steps = [];
+  // Currency changes can alter the number of ticks, so blend the two scales.
+  after.axes.forEach((axis, i) => {
+    const old = before.axes[i];
+    if (!old || old.innerHTML === axis.innerHTML) return;
+    const ghost = old.cloneNode(true);
+    ghost.removeAttribute('class');
+    ghost.setAttribute('aria-hidden', 'true');
+    axis.before(ghost);
+    steps.push((t) => {
+      axis.style.opacity = t;
+      ghost.style.opacity = 1 - t;
+      if (t === 1) ghost.remove();
     });
-    items.push({ ...field, from: old.value, format });
   });
-  if (!items.length) return;
-  const start = performance.now(),
-    unit = sym();
-  function frame() {
-    const t = Math.min(1, (performance.now() - start) / 520);
-    for (const { el, text, value, from, format } of items) {
-      if (el.isConnected)
-        el.textContent =
-          t === 1 ? text : format.format(value + (from - value) * (1 - t) ** 3) + '\u00a0' + unit;
-    }
-    if (t < 1) requestAnimationFrame(frame);
+  numberSteps(before.amounts, after.amounts, steps);
+  for (const [key, { el, attr, text, values }] of after.geometry) {
+    const old = before.geometry.get(key);
+    if (!old || old.text === text || old.values.length !== values.length) continue;
+    steps.push((t) => {
+      el.setAttribute(
+        attr,
+        t === 1 ? text : values.map((v, i) => old.values[i] + (v - old.values[i]) * t).join(' '),
+      );
+    });
   }
-  frame();
+  const formatLabel = new Intl.NumberFormat(LOC());
+  for (const [key, { el, bounds }] of after.plots) {
+    const old = before.plots.get(key);
+    if (!old) continue;
+    const label = el.tagName === 'text';
+    const number = (node) => Number(node.textContent.replace(/[\s,]/g, ''));
+    const from = label ? number(old.el) : 0,
+      to = label ? number(el) : 0;
+    steps.push((t) => {
+      const pos = t === 1 ? bounds : bounds.map((v, i) => old.bounds[i] + (v - old.bounds[i]) * t);
+      el.dataset.bounds = pos;
+      if (label) {
+        el.setAttribute('x', pos[0]);
+        el.setAttribute('y', pos[1]);
+        el.firstChild.data = formatLabel.format(from + (to - from) * t);
+      } else el.setAttribute('d', barPath(pos));
+    });
+  }
+  after.shares.forEach((el, i) => {
+    const old = before.shares.get(i);
+    if (!old || old.style.width === el.style.width) return;
+    const a = parseFloat(old.style.width),
+      b = parseFloat(el.style.width);
+    steps.push((t) => {
+      el.style.width = a + (b - a) * t + '%';
+    });
+  });
+  if (!steps.length) return;
+  let start;
+  function frame(now) {
+    start ??= now;
+    const t = Math.min(1, (now - start) / currencyDuration);
+    const progress = t * t * (3 - 2 * t);
+    for (const step of steps) step(progress);
+    if (t < 1) currencyFrame = requestAnimationFrame(frame);
+  }
+  for (const step of steps) step(0);
+  currencyFrame = requestAnimationFrame(frame);
 }
 cs.onchange = async () => {
   const section = view;
-  const before = matchMedia('(prefers-reduced-motion: reduce)').matches ? [] : moneyFields();
+  cancelAnimationFrame(currencyFrame);
+  const before = matchMedia('(prefers-reduced-motion: reduce)').matches ? null : currencySnapshot();
   st.cur = cs.value;
   localStorage.cur = st.cur;
   if (ME || !useApi()) {
-    const pending = loadReport(before.some(Boolean));
+    const pending = loadReport(!!D || !!before?.plots.size);
     const version = reportVersion;
     await pending;
-    if (before.length && D && version === reportVersion && view === section) animateCurrency(before);
+    if (before && D && version === reportVersion && view === section) animateCurrency(before);
   }
 };
 function loadReport(keepView = false) {

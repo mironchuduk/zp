@@ -30,3 +30,21 @@ test('Доход с начала недели, месяца и года вклю
   assert.equal(weekend.today, 0);
   assert.equal(weekend.week, 720);
 });
+
+test('Прогресс рабочих периодов по Минску, включая выходные и смену года', () => {
+  const periods = (t) => liveTotals({ daySum: () => 0 }, clock(t)).periods;
+  const friday = periods('2026-12-11T11:00:00');
+  assert.equal(friday.week.progress, 4.5 / 5);
+  assert.equal(friday.month.progress, 8.5 / 23);
+  const end = periods('2026-12-11T15:00:00');
+  assert.equal(end.week.progress, 1);
+  assert.deepEqual(periods('2026-12-13T11:00:00'), end);
+  assert.equal(periods('2026-12-14T07:00:00').week.progress, 0);
+  const last = periods('2026-12-31T20:59:59');
+  assert.equal(last.year.progress, 1);
+  assert.equal(last.month.progress, 1);
+  const next = periods('2026-12-31T21:00:00');
+  assert.equal(next.month.progress, 0);
+  assert.equal(next.year.progress, 0);
+  assert.equal(next.week.progress, 4 / 5);
+});
