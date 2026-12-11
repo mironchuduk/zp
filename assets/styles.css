@@ -1147,3 +1147,44 @@ svg {
     margin-right: 10px;
   }
 }
+
+.tip:has(.income-tip) {
+  width: max-content;
+  max-width: min(310px, calc(100vw - 16px));
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+}
+.income-tip {
+  min-width: min(184px, 60vw);
+  font-variant-numeric: tabular-nums;
+}
+.income-row {
+  display: grid;
+  grid-template-columns: 9px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 9px;
+}
+.income-row i {
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+}
+.income-row span {
+  overflow-wrap: anywhere;
+}
+.income-row small {
+  display: block;
+  color: var(--mut);
+  font-size: 11px;
+}
+.income-total {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  font-weight: 600;
+}
