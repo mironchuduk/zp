@@ -1,4 +1,13 @@
 const EN0 = [
+    ['Пересечение окладов', 'Overlapping salaries'],
+    ['Только премии', 'Bonuses only'],
+    ['Нет записей с наступившей датой начала', 'No entries have started yet'],
+    [
+      'Курсы недоступны. Выберите другую валюту или повторите загрузку.',
+      'Exchange rates unavailable. Choose another currency or try again.',
+    ],
+    ['Повторить загрузку', 'Retry'],
+    ['неизвестный тип записи', 'unknown entry type'],
     ['Подработка', 'Side job'],
     ['Подработки', 'Side jobs'],
     ['Сократите название компании', 'Shorten the company name'],

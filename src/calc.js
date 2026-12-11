@@ -35,16 +35,17 @@
   function pd(s) {
     s = (s || '').trim();
     if (!s) return null;
-    let m = s.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
-    if (m) return new Date(+m[3], m[2] - 1, +m[1]);
-    m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
-    if (m) return new Date(+m[1], m[2] - 1, +m[3]);
-    return undefined;
+    const local = s.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
+    const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!local && !iso) return undefined;
+    const [y, m, d] = local ? [+local[3], +local[2], +local[1]] : iso.slice(1).map(Number);
+    const date = new Date(y, m - 1, d);
+    if (date.getFullYear() === y && date.getMonth() === m - 1 && date.getDate() === d) return date;
   }
   function pn(s) {
     s = (s || '').replace(/[\s\u00a0$]/g, '');
     if (/^\d{1,3}(,\d{3})+$/.test(s)) s = s.replace(/,/g, '');
-    return parseFloat(s.replace(',', '.'));
+    return s ? Number(s.replace(',', '.')) : NaN;
   }
   const CUR = {
     USD: 'USD',
@@ -78,7 +79,9 @@
         e = pd(r[ie]),
         a = pn(r[ia]),
         pay = ip < 0 ? null : pd(r[ip]);
-      if (!s || e === undefined || pay === undefined || isNaN(a))
+      if (!['Зарплата', 'Премия', 'Подработка'].includes((r[it] || '').trim()))
+        throw Error('Строка ' + (i + 2) + ': неизвестный тип записи');
+      if (!s || e === undefined || (e && e < s) || pay === undefined || !Number.isFinite(a))
         throw new Error('Строка ' + (i + 2) + ' в таблице: проверьте даты (дд.мм.гггг) и сумму');
       const cu = iv < 0 || !(r[iv] || '').trim() ? 'USD' : CUR[r[iv].trim().toUpperCase()];
       if (!cu)
@@ -122,7 +125,14 @@
     for (let d = a + weeks * 7; d <= b; d++) if (weekday(d)) count++;
     return count;
   }
+  function started(rows, now = new Date()) {
+    const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    return rows.filter((r) => r.s < end);
+  }
   function compute(R, o) {
+    R = started(R, o.now);
+    if (!R.length) return null;
+    if (!Number.isFinite(o.hours) || o.hours <= 0) throw RangeError('Укажите положительное число часов');
     const now = o.now || new Date(),
       cur = ms(now),
       H = o.hours,
@@ -304,9 +314,9 @@
         t,
         share: all.t ? t / all.t : 0,
         am: mo ? t / mo : 0,
-        from: new Date(Math.min(...sr.map((r) => r.s))),
+        from: sr.length ? new Date(Math.min(...sr.map((r) => r.s))) : null,
         open: sr.some((r) => !r.e),
-        to: sr.some((r) => !r.e) ? null : new Date(Math.max(...sr.map((r) => r.e))),
+        to: !sr.length || sr.some((r) => !r.e) ? null : new Date(Math.max(...sr.map((r) => r.e))),
       };
     });
     C.forEach((c) => {
@@ -348,7 +358,36 @@
       longest: C.reduce((a, c) => (c.mo > a.mo ? c : a), C[0]),
     };
   }
-  const api = { rows, compute, workdays };
+  // Даты формы и API в формате YYYY-MM-DD. Обе границы включены.
+  function salaryOverlaps(incoming, existing = []) {
+    const groups = new Map();
+    const conflicts = [];
+    for (const entry of [...existing, ...incoming]) {
+      if (entry.type !== 'Зарплата') continue;
+      const key = entry.company.trim().replace(/\s+/g, ' ').toLowerCase();
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(entry);
+    }
+    const added = new Set(incoming);
+    for (const group of groups.values()) {
+      group.sort((a, b) => a.start.localeCompare(b.start));
+      // Сравниваем с самым длинным активным периодом. Для старых строк
+      // учитываем только входящие записи, чтобы не повторять старые конфликты.
+      let longest, longestIncoming;
+      for (const entry of group) {
+        const prior = added.has(entry) ? longest : longestIncoming;
+        if (prior && (!prior.end || prior.end >= entry.start)) conflicts.push([prior, entry]);
+        if (!longest || (longest.end && (!entry.end || entry.end > longest.end))) longest = entry;
+        if (
+          added.has(entry) &&
+          (!longestIncoming || (longestIncoming.end && (!entry.end || entry.end > longestIncoming.end)))
+        )
+          longestIncoming = entry;
+      }
+    }
+    return conflicts;
+  }
+  const api = { rows, compute, workdays, started, salaryOverlaps };
   if (typeof module != 'undefined') module.exports = api;
   else root.Calc = api;
 })(this);

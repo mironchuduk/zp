@@ -91,9 +91,9 @@ function applySettings(s) {
   Object.entries(s).forEach(([k, v]) => {
     localStorage[k] = v;
   });
-  st.h = +localStorage.h || 168.7;
+  st.h = positive(localStorage.h, 168.7);
   st.i = +localStorage.i || 3;
-  st.d = +localStorage.d || 21;
+  st.d = positive(localStorage.d, 21);
   st.cur = localStorage.cur || 'USD';
   $('#h').value = st.h;
   $('#i').value = st.i;
@@ -104,25 +104,41 @@ function applySettings(s) {
   applyLang();
   lastSnap = snap();
 }
-async function rebuild() {
-  R = ENT.map(toRow);
+let reportVersion = 0,
+  reportMessage = '',
+  csvRows = null;
+function rebuild() {
   MK = null;
-  if (!R.length) {
-    D = null;
+  return refreshReport(ENT.map(toRow));
+}
+async function refreshReport(rows) {
+  const version = ++reportVersion;
+  R = Calc.started(rows);
+  D = null;
+  updTime = null;
+  $('#upd').textContent = '';
+  delete $('#upd').dataset.ni;
+  reportMessage = rows.length && !R.length ? 'Нет записей с наступившей датой начала' : '';
+  draw();
+  if (!R.length) return;
+  let convert;
+  try {
+    convert = await getFx(R);
+  } catch {
+    if (version !== reportVersion) return;
+    reportMessage = 'Курсы недоступны. Выберите другую валюту или повторите загрузку.';
     draw();
     return;
   }
-  try {
-    fx = await getFx(R);
-  } catch (e) {
-    fx = () => 1;
-  }
+  if (version !== reportVersion) return;
   try {
     await loadCpi();
-  } catch (e) {}
+  } catch {}
+  if (version !== reportVersion) return;
+  fx = convert;
   loadedAt = new Date();
   calc();
-  updTime = new Date().toLocaleTimeString(LOC(), { hour: '2-digit', minute: '2-digit' });
+  updTime = loadedAt.toLocaleTimeString(LOC(), { hour: '2-digit', minute: '2-digit' });
   setUpd();
   draw();
 }
@@ -165,11 +181,29 @@ function handleErr(err) {
 }
 const emptyHtml = () =>
   `<h2>Обзор</h2><div class="card big"><div class="cap">Записей пока нет</div><div class="s" style="margin:10px 0 14px">Добавьте первую запись, чтобы увидеть аналитику.</div><div class="tb"><button class="btn" data-act="add">+ Добавить запись</button>${CFG.csv ? '<button class="btn sec" data-act="import">Импорт из Google Таблицы</button>' : ''}</div></div>`;
+function overlapWarning(entries) {
+  const previous = ENT.filter((e) => !entries.some((x) => x.id != null && x.id == e.id));
+  const conflicts = Calc.salaryOverlaps(entries, previous);
+  if (!conflicts.length) return '';
+  const en = lang === 'en';
+  const period = (e) => fdot(e.start) + ' — ' + (fdot(e.end) || (en ? 'ongoing' : 'без даты окончания'));
+  const examples = conflicts.slice(0, 3).map(([a, b]) => a.company + ' · ' + period(a) + ' / ' + period(b));
+  return [
+    en
+      ? 'Salary periods overlap. Both salaries count on shared workdays.'
+      : 'Периоды зарплаты пересекаются. За общие рабочие дни оба оклада будут начислены одновременно.',
+    ...examples,
+    en
+      ? 'For a raise, end the previous salary the day before the new one starts. Continue with both salaries?'
+      : 'Если это повышение, закройте прежний оклад за день до начала нового. Продолжить с обоими окладами?',
+  ].join('\n\n');
+}
 function dataView() {
+  const overlapping = new Set(Calc.salaryOverlaps(ENT).flat());
   const L = ENT.slice().sort((a, b) => (b.start < a.start ? -1 : b.start > a.start ? 1 : 0)),
     am = (v) => (Number.isInteger(+v) ? n0(v) : n2(v));
   return `<h2>Данные</h2><div class="tb"><button class="btn" data-act="add">+ Добавить запись</button>${CFG.csv ? '<button class="btn sec" data-act="import">Импорт из Google Таблицы</button>' : ''}<button class="btn sec" data-act="export">Экспорт CSV</button></div>
- <div class="card big" style="overflow-x:auto">${L.length ? `<table><tr><th>Компания</th><th>Тип</th><th>Начало</th><th>Конец</th><th>Сумма</th><th>Валюта</th><th>Дата выплаты</th><th></th></tr>${L.map((e) => `<tr><td><b>${esc(e.company)}</b></td><td>${esc(e.type)}${e.hours ? '<br><small>' + Number(e.hours) + ' × ' + Number(e.rate) + '</small>' : ''}</td><td>${fdl(e.start)}</td><td>${fdl(e.end)}</td><td>${am(e.amount)}</td><td>${e.currency}</td><td>${fdl(e.payDate)}</td><td style="white-space:nowrap"><button class="ic2" data-act="edit" data-id="${e.id}">✎</button><button class="ic2" data-act="del" data-id="${e.id}">✕</button></td></tr>`).join('')}</table>` : '<div class="s">Записей пока нет</div>'}</div>`;
+ <div class="card big" style="overflow-x:auto">${L.length ? `<table><tr><th>Компания</th><th>Тип</th><th>Начало</th><th>Конец</th><th>Сумма</th><th>Валюта</th><th>Дата выплаты</th><th></th></tr>${L.map((e) => `<tr><td><b>${esc(e.company)}</b>${overlapping.has(e) ? '<br><small class="dn">⚠ Пересечение окладов</small>' : ''}</td><td>${esc(e.type)}${e.hours ? '<br><small>' + Number(e.hours) + ' × ' + Number(e.rate) + '</small>' : ''}</td><td>${fdl(e.start)}</td><td>${fdl(e.end)}</td><td>${am(e.amount)}</td><td>${e.currency}</td><td>${fdl(e.payDate)}</td><td style="white-space:nowrap"><button class="ic2" data-act="edit" data-id="${e.id}">✎</button><button class="ic2" data-act="del" data-id="${e.id}">✕</button></td></tr>`).join('')}</table>` : '<div class="s">Записей пока нет</div>'}</div>`;
 }
 function openForm(id) {
   formId = id || null;
@@ -272,6 +306,8 @@ async function saveForm() {
     !Calc.workdays(Date.parse(ent.start) / 86400000, Date.parse(ent.end) / 86400000)
   )
     throw Error(lang == 'en' ? 'Include at least one weekday.' : 'Выберите хотя бы один рабочий день.');
+  const warning = overlapWarning([ent]);
+  if (warning && !confirm(warning)) return;
   const j = await Api.save(ent);
   ENT = j.entries;
   closeForm();
@@ -291,7 +327,9 @@ async function doImport() {
     currency: x.cur,
     payDate: ymd(x.pay),
   }));
-  if (!confirm(T('Импортировать записей:') + ' ' + list.length + '?')) return;
+  const warning = overlapWarning(list);
+  if (!confirm([T('Импортировать записей:') + ' ' + list.length + '?', warning].filter(Boolean).join('\n\n')))
+    return;
   const j = await Api.importAll(list);
   ENT = j.entries;
   await rebuild();
@@ -365,6 +403,8 @@ $('#lo').onclick = async () => {
   await Api.logout();
   ME = null;
   ENT = [];
+  reportVersion++;
+  reportMessage = '';
   R = [];
   D = null;
   showAuth();
@@ -448,6 +488,16 @@ function draw() {
   }
   if (ME && view == 'data') {
     $('#main').innerHTML = T(dataView());
+    return;
+  }
+  if (!D && reportMessage) {
+    $('#main').innerHTML =
+      '<div class="hd"></div><div class="card">' +
+      T(reportMessage) +
+      '<div class="tb"><button class="btn" id="retryReport">' +
+      T('Повторить загрузку') +
+      '</button></div></div>';
+    $('#retryReport').onclick = () => loadReport();
     return;
   }
   if (!D) {
@@ -600,19 +650,11 @@ cs.value = st.cur;
 cs.onchange = async () => {
   st.cur = cs.value;
   localStorage.cur = st.cur;
-  if (!R) return;
-  try {
-    fx = await getFx(R);
-  } catch (e) {
-    fx = () => 1;
-  }
-  try {
-    await loadCpi();
-  } catch (e) {}
-  calc();
-  draw();
-  setUpd();
+  if (ME || !useApi()) await loadReport();
 };
+function loadReport() {
+  return ME ? rebuild() : csvRows ? refreshReport(csvRows) : loadCsv();
+}
 document.addEventListener('click', (e) => {
   const t = e.target,
     k = t.closest('[data-k]'),
@@ -681,16 +723,8 @@ async function loadCsv() {
       throw new Error(
         'Таблица недоступна (код ' + r.status + '). Проверьте публикацию листа и ссылку в config.js',
       );
-    R = Calc.rows(await r.text());
-    loadedAt = new Date();
-    fx = await getFx(R);
-    try {
-      await loadCpi();
-    } catch (e) {}
-    calc();
-    updTime = new Date().toLocaleTimeString(LOC(), { hour: '2-digit', minute: '2-digit' });
-    setUpd();
-    draw();
+    csvRows = Calc.rows(await r.text());
+    await refreshReport(csvRows);
   } catch (e) {
     $('#main').innerHTML = T(
       `<div class="hd"></div><div class="err"><b>Не удалось загрузить данные.</b><br>${e.message}</div>`,

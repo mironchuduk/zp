@@ -1,0 +1,87 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { rows, compute } = require('../src/calc.js');
+const options = { now: new Date(2024, 1, 29), hours: 160, infl: 0 };
+const parse = (line) => rows('Компания,Тип,Начало,Конец,Сумма,Валюта,Дата выплаты\n' + line);
+const salary = 'A,Зарплата,01.02.2024,,2100,USD';
+const future = 'B,Зарплата,01.03.2024,,4000,EUR';
+
+test('Пустой период и будущий оклад не создают отчёт', () => {
+  assert.equal(compute([], options), null);
+  assert.equal(compute(parse(future), options), null);
+  const result = compute(parse(salary + '\n' + future), options);
+  assert.equal(result.salNow, 2100);
+  assert.equal(result.C.length, 1);
+  assert.equal(compute(parse(future), { ...options, now: new Date(2024, 2, 1) }).salNow, 4000);
+});
+test('CSV проверяет начало, конец, выплату, високосные дни и тип', () => {
+  for (const line of [
+    'A,Зарплата,31.02.2024,,100',
+    'A,Премия,01.01.2024,2024-04-31,100',
+    'A,Премия,01.01.2023,,100,USD,29.02.2023',
+    'A,Подрабока,01.01.2024,,100',
+    'A,,01.01.2024,,100',
+    'A,Зарплата,01.01.2024,,100abc',
+  ]) {
+    assert.throws(() => parse(salary + '\n' + line), /Строка 3/);
+  }
+  assert.equal(parse('A,Зарплата,2024-02-29,,100')[0].s.getDate(), 29);
+});
+test('Нулевая и отрицательная нормы часов отклоняются', () => {
+  for (const hours of [0, -1, Infinity, NaN])
+    assert.throws(() => compute(parse(salary), { ...options, hours }), RangeError);
+});
+test('Компания с одной премией без фиктивного стажа', () => {
+  const [company] = compute(parse('A,Премия,2024-02-29,,250'), options).C;
+  assert.deepEqual([company.from, company.to, company.mo, company.t], [null, null, 0, 250]);
+});
+test('При параллельных договорах оклады складываются, стаж учитывается один раз', () => {
+  const result = compute(parse(salary + '\n' + salary), options);
+  assert.equal(result.salNow, 4200);
+  assert.equal(result.all.mo, 1);
+});
+
+test('Курс валют нельзя подменять единицей при сбое или пустом ответе', async () => {
+  const vm = require('node:vm');
+  const context = vm.createContext({
+    localStorage: {},
+    st: { cur: 'USD' },
+    fetch: async () => {
+      throw Error('offline');
+    },
+  });
+  vm.runInContext(require('node:fs').readFileSync(require.resolve('../src/rates.js'), 'utf8'), context);
+  const entry = { cur: 'BYN', s: new Date() };
+  await assert.rejects(context.getFx([entry]));
+  context.fetch = async () => ({ ok: true, json: async () => [] });
+  await assert.rejects(context.getFx([entry]));
+  context.fetch = async () => ({ ok: true, json: async () => [{ Date: entry.s, Cur_OfficialRate: 3 }] });
+  const fx = await context.getFx([entry]);
+  assert.equal(2100 * fx('BYN', Math.floor(Date.now() / 86400000)), 700);
+});
+
+const { salaryOverlaps } = require('../src/calc.js');
+const jan = { company: 'Demo', type: 'Зарплата', start: '2024-01-01', end: '2024-01-31' };
+const feb = { ...jan, start: '2024-02-01', end: '' };
+
+test('Граница периодов включается, соседние периоды разрешены', () => {
+  assert.equal(salaryOverlaps([feb], [jan]).length, 0);
+  const raise = { ...feb, start: jan.end, company: ' demo ' };
+  assert.deepEqual(salaryOverlaps([raise], [jan]), [[jan, raise]]);
+  assert.deepEqual(salaryOverlaps([jan], [raise]), [[jan, raise]]);
+});
+test('Открытые оклады, вложенные периоды и пересечения внутри импорта', () => {
+  const open = { ...jan, end: null };
+  const nested = { ...jan, start: '2024-01-15' };
+  assert.equal(salaryOverlaps([feb, nested, open]).length, 2);
+  assert.equal(salaryOverlaps([feb], [open, nested]).length, 1);
+  assert.equal(salaryOverlaps([open], [feb]).length, 1);
+});
+test('Другие компании, премии, подработки и старые конфликты не мешают сохранению', () => {
+  const entries = [
+    { ...jan, company: 'Other' },
+    { ...jan, type: 'Премия' },
+    { ...jan, type: 'Подработка' },
+  ];
+  assert.deepEqual(salaryOverlaps(entries, [jan, { ...jan }]), []);
+});
