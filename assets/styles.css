@@ -79,6 +79,7 @@
     700 12px 'Onest',
     sans-serif !important;
 }
+#layoutEdit,
 #lg,
 #th,
 #gear {
@@ -426,45 +427,6 @@ circle[data-tip]:hover {
 .card {
   position: relative;
 }
-.mc {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  display: flex;
-  gap: 4px;
-  opacity: 0;
-  transition: 0.15s;
-}
-.card:hover > .mc {
-  opacity: 1;
-}
-.mc b,
-.mc i {
-  width: 22px;
-  height: 22px;
-  border-radius: 7px;
-  background: var(--on);
-  display: grid;
-  place-items: center;
-  font-style: normal;
-  font-size: 12px;
-  cursor: pointer;
-  color: var(--mut);
-}
-.mc i {
-  cursor: grab;
-}
-.grid:not([data-g]) .mc {
-  display: none;
-}
-.card.dragging {
-  opacity: 0.4;
-}
-@media (hover: none) {
-  .mc {
-    opacity: 0.7;
-  }
-}
 .co .ch {
   display: grid;
   grid-template-columns: 200px 150px 1fr 1fr;
@@ -479,42 +441,91 @@ circle[data-tip]:hover {
 .blk > .card.big {
   margin: 0;
 }
-.mv {
-  position: absolute;
-  top: -17px;
-  right: 18px;
-  display: flex;
-  gap: 4px;
-  opacity: 0;
-  transition: 0.15s;
-  z-index: 3;
-}
-.blk:hover > .mv {
-  opacity: 1;
-}
-.mv b,
-.mv i {
-  width: 26px;
-  height: 26px;
-  border-radius: 8px;
-  background: var(--glass);
-  box-shadow: 0 1px 6px #0002;
+#layoutEdit:not([hidden]) {
   display: grid;
   place-items: center;
-  font-style: normal;
+}
+#layoutEdit span,
+.editing #layoutEdit svg,
+.editing #tools > :not(#layoutEdit, #rst),
+.mc,
+.mv {
+  display: none;
+}
+.editing #layoutEdit span {
+  display: block;
+}
+.editing #layoutEdit,
+#rst {
+  font-family: inherit;
+  font-weight: 600;
   font-size: 13px;
+  width: auto;
+  padding: 0 15px;
+  height: 38px;
+  border-radius: 40px;
   cursor: pointer;
+  border: 0;
+  background: var(--ac);
+  color: var(--card);
+}
+#rst {
+  background: var(--on);
+  color: var(--ink);
+}
+.editing .blk,
+.editing .grid[data-g] > .card {
+  outline: 1px dashed var(--ac);
+  outline-offset: -1px;
+  border-radius: 20px;
+}
+.editing .blk {
+  padding: 8px;
+}
+.editing .blk > .mv,
+.editing .grid[data-g] > .card > .mc {
+  display: flex;
+  justify-content: flex-end;
+  gap: 5px;
+  margin-bottom: 10px;
+}
+.mv button,
+.mc button,
+.mv i,
+.mc i {
+  display: grid;
+  place-items: center;
+  border: 0;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 10px;
+  background: var(--on);
+  color: var(--ink);
+  font: normal 18px/1 sans-serif;
+  cursor: pointer;
+}
+.mv i,
+.mc i {
+  cursor: grab;
   color: var(--mut);
 }
-.mv i {
-  cursor: grab;
+.mv button:hover,
+.mc button:hover {
+  color: var(--ac);
 }
-.blk.dragging {
-  opacity: 0.4;
+.dragging {
+  opacity: 0.45;
 }
 @media (hover: none) {
-  .mv {
-    opacity: 0.75;
+  .mv i,
+  .mc i {
+    display: none;
+  }
+  .mv button,
+  .mc button {
+    width: 38px;
+    height: 38px;
   }
 }
 .hr {
@@ -1002,9 +1013,17 @@ svg {
   body.sheet .set {
     display: block;
   }
-  .mv,
-  .mc {
-    display: none !important;
+  #layoutEdit {
+    width: 38px;
+    height: 38px;
+  }
+  .editing #layoutEdit,
+  #rst {
+    padding: 0 10px;
+    font-size: 12px;
+  }
+  #tools:has(#layoutEdit:not([hidden])) {
+    gap: 4px;
   }
   .hero {
     padding: 16px;
