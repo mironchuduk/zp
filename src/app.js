@@ -110,22 +110,28 @@ function applySettings(s) {
   applyLang();
   lastSnap = snap();
 }
+let liveTimer, reportDate;
+function reportNow() {
+  return view === 'live' ? Calc.minskTime().date : new Date();
+}
 let reportVersion = 0,
   reportMessage = '',
   csvRows = null;
-function rebuild() {
+function rebuild(keepView = false) {
   MK = null;
-  return refreshReport(ENT.map(toRow));
+  return refreshReport(ENT.map(toRow), keepView);
 }
-async function refreshReport(rows) {
+async function refreshReport(rows, keepView = false) {
   const version = ++reportVersion;
-  R = Calc.started(rows);
+  reportDate = reportNow();
+  R = Calc.started(rows, reportDate);
   D = null;
   updTime = null;
   $('#upd').textContent = '';
   delete $('#upd').dataset.ni;
   reportMessage = rows.length && !R.length ? 'Нет записей с наступившей датой начала' : '';
-  draw();
+  if (keepView && R.length) clearInterval(liveTimer);
+  else draw();
   if (!R.length) return;
   let convert;
   try {
@@ -496,6 +502,8 @@ const startTicker = () => {
     });
 };
 function draw() {
+  clearInterval(liveTimer);
+  if (D && dayOf(reportDate) !== dayOf(reportNow())) return loadReport();
   renderView();
   updateLayoutTools();
 }
@@ -524,10 +532,13 @@ function renderView() {
     return;
   }
   if (!D) {
-    $('#main').innerHTML =
-      ME && !ENT.length
-        ? T(emptyHtml())
-        : loadingSkeleton(view);
+    $('#main').innerHTML = ME && !ENT.length ? T(emptyHtml()) : loadingSkeleton(view);
+    return;
+  }
+  if (view === 'live') {
+    $('#main').innerHTML = live();
+    liveTimer = setInterval(tickLive, 1000);
+    tickLive();
     return;
   }
   if (view == 'home' && TK === null && !TKbusy) startTicker();
@@ -668,13 +679,59 @@ lg.onclick = () => {
   applyLang();
 };
 cs.value = st.cur;
+// Animate only standalone amounts. Dates, percentages and chart labels stay intact.
+function moneyFields() {
+  const fields = document.querySelectorAll('#main .hs b, #main .v, #main .live-money');
+  return Array.from(fields, (el) => {
+    const text = el.textContent;
+    const match = /^(-?[\d\s.,]+?)\s+(BYN|[$€₽])$/.exec(text);
+    if (!match || el.childElementCount) return null;
+    const raw = match[1].replace(/\s/g, '');
+    const value = Number(lang === 'en' ? raw.replaceAll(',', '') : raw.replace(',', '.'));
+    const digits = raw.split(DS())[1]?.length || 0;
+    return { el, text, value, digits };
+  });
+}
+
+function animateCurrency(before) {
+  const items = [];
+  moneyFields().forEach((field, i) => {
+    const old = before[i];
+    if (!old || !field || old.value === field.value || !Number.isFinite(old.value + field.value)) return;
+    const format = new Intl.NumberFormat(LOC(), {
+      minimumFractionDigits: field.digits,
+      maximumFractionDigits: field.digits,
+    });
+    items.push({ ...field, from: old.value, format });
+  });
+  if (!items.length) return;
+  const start = performance.now(),
+    unit = sym();
+  function frame() {
+    const t = Math.min(1, (performance.now() - start) / 520);
+    for (const { el, text, value, from, format } of items) {
+      if (el.isConnected)
+        el.textContent =
+          t === 1 ? text : format.format(value + (from - value) * (1 - t) ** 3) + '\u00a0' + unit;
+    }
+    if (t < 1) requestAnimationFrame(frame);
+  }
+  frame();
+}
 cs.onchange = async () => {
+  const section = view;
+  const before = matchMedia('(prefers-reduced-motion: reduce)').matches ? [] : moneyFields();
   st.cur = cs.value;
   localStorage.cur = st.cur;
-  if (ME || !useApi()) await loadReport();
+  if (ME || !useApi()) {
+    const pending = loadReport(before.some(Boolean));
+    const version = reportVersion;
+    await pending;
+    if (before.length && D && version === reportVersion && view === section) animateCurrency(before);
+  }
 };
-function loadReport() {
-  return ME ? rebuild() : csvRows ? refreshReport(csvRows) : loadCsv();
+function loadReport(keepView = false) {
+  return ME ? rebuild(keepView) : csvRows ? refreshReport(csvRows, keepView) : loadCsv();
 }
 document.addEventListener('click', (e) => {
   const t = e.target,
