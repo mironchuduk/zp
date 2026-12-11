@@ -475,9 +475,9 @@ function openForm(id){formId=id||null;const e=id?ENT.find(x=>x.id==id):{type:'З
    if(hour)amount.value=h>0&&r>0?(h*r).toFixed(2):'';
    else if(amount.value!==fixed)amount.value=fixed;
    const start=field('start').value,end=field('end').value||start;
-   const days=1+(Date.parse(end)-Date.parse(start))/86400000;
-   $('#split').textContent=!gig?'':(lang=='en'?'Leave the end blank for a single day.':'Для одного дня оставьте конец пустым.')+
-     (days>0&&+amount.value>0?' '+(lang=='en'?'Calendar days':'Календарных дней')+' · '+days+' · ≈ '+n2(+amount.value/days)+' '+field('cur').value+(lang=='en'?' per day':' в день'):'');
+   const days=Calc.workdays(Date.parse(start)/86400000,Date.parse(end)/86400000);
+   $('#split').textContent=!gig?'':(lang=='en'?'Mon–Fri only. Leave the end blank for one day.':'Только пн–пт. Для одного дня оставьте конец пустым.')+
+     (days>0&&+amount.value>0?' '+(lang=='en'?'Workdays':'Рабочих дней')+' · '+days+' · ≈ '+n2(+amount.value/days)+' '+field('cur').value+(lang=='en'?' per day':' в день'):'');
  }
  m.addEventListener('input',preview);m.addEventListener('change',preview);preview()
 }
@@ -493,6 +493,8 @@ async function saveForm(){const g=k=>$('#f_'+k).value,ent={id:formId,company:g('
    if(!(Number.isFinite(+ent.amount)&&+ent.amount>0))throw Error('Введите положительную сумму');
  }
  if(!ent.company)throw new Error('Укажите компанию');if(!ent.start)throw new Error('Укажите дату начала');if(ent.amount==='')throw new Error('Введите сумму');if(ent.end&&ent.end<ent.start)throw new Error('Дата конца раньше начала');
+ if(ent.type=='Подработка'&&!Calc.workdays(Date.parse(ent.start)/86400000,Date.parse(ent.end)/86400000))
+   throw Error(lang=='en'?'Include at least one weekday.':'Выберите хотя бы один рабочий день.');
  const j=await Api.save(ent);ENT=j.entries;closeForm();await rebuild()}
 async function doImport(){const r=await fetch(CFG.csv,{cache:'no-store'});if(!r.ok)throw new Error('Таблица недоступна');const list=Calc.rows(await r.text()).map(x=>({company:x.c,hours:x.hours,rate:x.rate,type:x.gig?'Подработка':x.p?'Премия':'Зарплата',start:ymd(x.s),end:ymd(x.e),amount:x.a,currency:x.cur,payDate:ymd(x.pay)}));
  if(!confirm(T('Импортировать записей:')+' '+list.length+'?'))return;const j=await Api.importAll(list);ENT=j.entries;await rebuild()}
