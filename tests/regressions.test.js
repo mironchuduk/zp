@@ -85,3 +85,15 @@ test('Другие компании, премии, подработки и ст�
   ];
   assert.deepEqual(salaryOverlaps(entries, [jan, { ...jan }]), []);
 });
+
+test('Карьера учитывает декабрь только с января, сохраняя начисления в обзоре', () => {
+  const data = parse('A,Зарплата,03.11.2026,,2902,USD\nB,Зарплата,01.12.2026,04.12.2026,3901.50,USD');
+  const report = (day) => compute(data, { ...options, now: new Date(2026, 11, day) });
+  const dec = report(11);
+  assert.equal(Math.round(dec.M.at(-1).salT), 1814);
+  assert.equal(dec.salNow, 2902);
+  assert.equal(dec.completedMonths.length, 1);
+  assert.equal(report(31).completedMonths.length, 1);
+  assert.equal(report(32).completedMonths.length, 2);
+  assert.equal(report(0).completedMonths.length, 0);
+});

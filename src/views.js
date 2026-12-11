@@ -472,9 +472,9 @@ function timeline() {
     });
   return `<svg viewBox="0 0 ${W} ${H}" width="100%">${g}</svg>`;
 }
-function salChart(rate, real) {
-  const M = D.M,
-    W = CW(),
+function salChart(M, rate, real) {
+  if (!M.length) return '<div class="s">График появится после завершения первого месяца.</div>';
+  const W = CW(),
     H = 240,
     pb = 22,
     pt = 10,
@@ -498,8 +498,7 @@ function salChart(rate, real) {
   return `<svg viewBox="0 0 ${W} ${H}" width="100%">${g}</svg>`;
 }
 function career() {
-  const M = D.M,
-    i = st.i / 100,
+  const M = D.completedMonths,
     rows = R.filter((r) => !r.p && !r.gig).sort((a, b) => a.s - b.s),
     rate = M.map((m) => (m.salaryShare > 0 ? m.salT / m.salaryShare : 0)),
     real = M.map((m, j) => {
@@ -557,7 +556,8 @@ function career() {
   const html = `<h2>Карьера</h2>${B('tl', `<div class="card big"><div class="cap">Где и когда работали${ni('Блоки: периоды зарплаты (сумма в месяц), ромбики: премии. Наведите курсор для деталей.')}</div>${timeline()}</div>`)}${B('stat', `<div class="grid" data-g="stat">${card('↑', 'Повышений в компаниях', up.length, 'средний размер ' + pc(av(up.map((x) => x.g))))}${card('⏱', 'Повышение раз в', up.length ? fm(av(up.map((x) => x.mo))) + ' мес.' : '—', 'в среднем между ступенями')}${card('⇄', 'Смен работы', mv.length, 'средний скачок ' + pc(av(mv.map((x) => x.g))))}${card('★', 'Лучший скачок при смене', mv.length ? pc(Math.max(...mv.map((x) => x.g))) : '—', '')}</div>`)}${B(
     'infl',
     `<div class="card big"><div class="cap">Зарплата и инфляция (без премий)${ni('Розовая линия: сколько стоила бы прежняя зарплата в нынешних ценах. Если фиолетовая выше, вы обогнали инфляцию.')}</div><div class="grid" data-g="infl" style="margin:10px 0">${card(sym(), 'Зарплата сейчас', $$(now), j0 >= 0 ? 'в ' + mname(M[j0]) + ' была ' + $$(rate[j0]) : '')}${card('%', 'Рост номинальный', pc(ng), 'без учёта инфляции', gc(ng))}${card('↗', 'Рост реальный', pc(rg), 'инфляция: ' + cpiSrc, gc(rg))}</div>
- <div class="leg" style="margin-bottom:6px"><span style="cursor:default"><i class="dot" style="background:#6c4de0"></i>зарплата, $ в месяц</span><span style="cursor:default"><i class="dot" style="background:#e4607a"></i>то же в ценах сегодняшнего дня</span></div>${salChart(rate, real)}
+ <div class="leg" style="margin-bottom:6px"><span style="cursor:default"><i class="dot" style="background:#6c4de0"></i>зарплата, $ в месяц</span><span style="cursor:default"><i class="dot" style="background:#e4607a"></i>то же в ценах сегодняшнего дня</span></div>${salChart(M, rate, real)}
+ <div class="s">График и сравнение по годам учитывают только завершённые месяцы.</div>
  ${vd}</div>`,
   )}${B(
     'tab',

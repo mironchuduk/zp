@@ -1,4 +1,9 @@
 const EN0 = [
+    ['График появится после завершения первого месяца.', 'The chart will appear after the first month ends.'],
+    [
+      'График и сравнение по годам учитывают только завершённые месяцы.',
+      'The chart and annual comparison include only completed months.',
+    ],
     ['Итого', 'Total'],
     ['Пересечение окладов', 'Overlapping salaries'],
     ['Только премии', 'Bonuses only'],
