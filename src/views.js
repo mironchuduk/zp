@@ -1,5 +1,5 @@
 function calc() {
-  D = Calc.compute(R, { hours: st.h, infl: st.i / 100, fx, cpi });
+  D = Calc.compute(R, { now: reportDate, hours: st.h, infl: st.i / 100, fx, cpi });
 }
 function range() {
   const M = D.M;
@@ -985,6 +985,9 @@ function loadingSkeleton(section) {
     case 'career':
       body = card('<div class="sk-timeline">' + line.repeat(4) + '</div>') + metrics(4) + chart;
       break;
+    case 'live':
+      body = chart + metrics(3);
+      break;
     case 'home':
       body = chart + metrics(8) + chart;
       break;
@@ -1001,4 +1004,45 @@ function loadingSkeleton(section) {
       body = chart + chart;
   }
   return `<div class="skeleton" role="status" aria-label="${T('Загружаю данные')}"><div class="hd">${line}</div>${body}</div>`;
+}
+
+function live() {
+  const en = lang === 'en';
+  const periods = en ? ['This week', 'This month', 'This year'] : ['За неделю', 'За месяц', 'За год'];
+  return `<h2>${en ? 'Live earnings' : 'Счётчик дохода'}</h2>
+    <section class="hero earnings">
+      <div class="live-head"><span id="live-status"></span><span id="live-clock"></span></div>
+      <div class="cap">${en ? 'Earned today' : 'Заработано сегодня'}</div>
+      <div id="live-today" class="live-money"></div>
+      <progress id="live-progress" max="1" aria-label="${en ? 'Workday' : 'Рабочий день'}"></progress>
+      <div class="live-head"><span>10:00</span><span id="live-percent"></span><span>18:00</span></div>
+    </section>
+    <div class="grid live-grid">${['week', 'month', 'year'].map((key, i) => `<div class="card"><div class="cap">${periods[i]}</div><div class="live-money" id="live-${key}"></div></div>`).join('')}</div>
+    <p class="s">${en ? 'Monday to Friday, 10:00–18:00 Minsk time (UTC+3). Daily earnings include allocated bonuses and side jobs. The week starts on Monday.' : 'Пн–пт, 10:00–18:00 по Минску (UTC+3). В дневную сумму входят доли премий и подработок. Неделя начинается в понедельник.'}</p>`;
+}
+
+function tickLive() {
+  const clock = Calc.minskTime();
+  if (clock.day !== dayOf(reportDate)) return loadReport();
+  const totals = Calc.liveTotals(D, clock);
+  const en = lang === 'en';
+  const state = clock.weekend ? 0 : clock.seconds < 36000 ? 1 : clock.progress === 1 ? 3 : 2;
+  const status = $('#live-status');
+  status.textContent = (
+    en
+      ? ['Weekend', 'Before work', 'Working', 'Workday over']
+      : ['Выходной', 'До начала работы', 'Рабочее время', 'Рабочий день завершён']
+  )[state];
+  status.classList.toggle('active', state === 2);
+  $('#live-clock').textContent =
+    (en ? 'Minsk' : 'Минск') + ' · ' + new Date(clock.seconds * 1000).toISOString().slice(11, 19);
+  $('#live-progress').value = clock.progress;
+  $('#live-percent').textContent = Math.floor(clock.progress * 100) + '%';
+  for (const key of ['today', 'week', 'month', 'year']) {
+    const digits = key === 'today' ? 4 : 2;
+    $('#live-' + key).textContent =
+      totals[key].toLocaleString(LOC(), { minimumFractionDigits: digits, maximumFractionDigits: digits }) +
+      ' ' +
+      sym();
+  }
 }

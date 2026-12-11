@@ -388,7 +388,36 @@
     }
     return conflicts;
   }
-  const api = { rows, compute, workdays, started, salaryOverlaps };
+  // Минск — UTC+3. Даты записей в compute представляют календарные дни.
+  function minskTime(now = new Date()) {
+    const t = new Date(now.getTime() + 3 * 3600000);
+    const day = Math.floor(t.getTime() / 86400000);
+    const seconds = t.getUTCHours() * 3600 + t.getUTCMinutes() * 60 + t.getUTCSeconds();
+    const progress = weekday(day) ? Math.max(0, Math.min(1, (seconds - 36000) / 28800)) : 0;
+    return {
+      day,
+      seconds,
+      progress,
+      weekend: !weekday(day),
+      date: new Date(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate(), 12),
+    };
+  }
+
+  function liveTotals(report, clock) {
+    const { day, date, progress } = clock;
+    const full = report.daySum(day, day);
+    const today = full * progress;
+    const since = (start) => report.daySum(start, day - 1) + today;
+    return {
+      today,
+      full,
+      week: since(day - ((day + 3) % 7)),
+      month: since(day - date.getDate() + 1),
+      year: since(Date.UTC(date.getFullYear(), 0, 1) / 86400000),
+    };
+  }
+
+  const api = { minskTime, liveTotals, rows, compute, workdays, started, salaryOverlaps };
   if (typeof module != 'undefined') module.exports = api;
   else root.Calc = api;
 })(this);
