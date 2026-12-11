@@ -24,6 +24,12 @@ document.addEventListener('click', (e) => {
     popFor === n ? hidePop() : showPop(n, true);
   } else hidePop();
 });
+document.addEventListener('focusin', (e) => {
+  if (e.target.matches('.card-hint:focus-visible')) showPop(e.target, false);
+});
+document.addEventListener('focusout', (e) => {
+  if (e.target.matches('.card-hint')) hidePop();
+});
 document.addEventListener('mouseover', (e) => {
   const n = e.target.closest && e.target.closest('[data-ni]');
   if (n && !popFor) showPop(n, false);
@@ -679,6 +685,7 @@ document.addEventListener('click', (e) => {
     pb = t.closest('[data-p]'),
     rb = t.closest('[data-rp]'),
     cb = t.closest('[data-cp]');
+  if (t.closest('[data-ni]')) return;
   if (cb) {
     const q = cb.dataset.cp.split(':');
     cpp[q[0]] = q[1];
