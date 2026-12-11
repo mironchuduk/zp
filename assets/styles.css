@@ -803,17 +803,6 @@ circle.hl {
     transform: rotate(360deg);
   }
 }
-.spin {
-  display: inline-block;
-  width: 16px;
-  height: 16px;
-  border: 2px solid var(--mut);
-  border-right-color: transparent;
-  border-radius: 50%;
-  margin-right: 10px;
-  vertical-align: -3px;
-  animation: sp 0.7s linear infinite;
-}
 .btn.busy {
   opacity: 0.75;
   pointer-events: none;
@@ -1224,4 +1213,78 @@ svg {
 .card-hint:focus-visible {
   color: var(--ac);
   border-color: currentColor;
+}
+
+.skeleton {
+  position: relative;
+  overflow: hidden;
+}
+.sk-line,
+.sk-panel {
+  background: var(--on);
+  border-radius: 10px;
+  height: 14px;
+  width: 46%;
+}
+.hd .sk-line {
+  width: 26%;
+  height: 30px;
+}
+.sk-panel {
+  width: 100%;
+  height: 145px;
+  margin-top: 24px;
+}
+.skeleton .grid .sk-line:nth-child(2) {
+  height: 30px;
+  width: 62%;
+  margin: 18px 0 12px;
+}
+.skeleton .grid .sk-line:last-child {
+  width: 74%;
+  height: 12px;
+}
+.sk-rows .sk-line {
+  width: 100%;
+  margin-top: 26px;
+  height: 22px;
+}
+.sk-timeline .sk-line {
+  width: 35%;
+  height: 28px;
+  margin-top: 26px;
+}
+.sk-timeline .sk-line:nth-child(1) {
+  margin-left: 80%;
+  width: 20%;
+}
+.sk-timeline .sk-line:nth-child(2) {
+  margin-left: 30%;
+  width: 50%;
+}
+.sk-timeline .sk-line:nth-child(3) {
+  margin-left: 15%;
+  width: 15%;
+}
+.sk-timeline .sk-line:nth-child(4) {
+  width: 15%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(105deg, transparent 30%, var(--ink) 50%, transparent 70%);
+    opacity: 0.065;
+    animation: shimmer 1.8s ease-in-out infinite;
+  }
+}
+@keyframes shimmer {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
 }
