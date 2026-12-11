@@ -98,13 +98,16 @@ const EN0 = [
     ['Лучший скачок при смене', 'Best jump on job change'],
     ['Последний год с данными', 'Latest year with data'],
     ['Сбросить расположение', 'Reset layout'],
-    ['Сбросить расположение блоков и карточек во всех разделах?', 'Reset block and card positions in all sections?'],
-    ['Редактировать расположение','Edit layout'],
-    ['Готово','Done'],
-    ['Блок выше','Move block up'],
-    ['Блок ниже','Move block down'],
-    ['Карточка назад','Move card earlier'],
-    ['Карточка вперёд','Move card later'],
+    [
+      'Сбросить расположение блоков и карточек во всех разделах?',
+      'Reset block and card positions in all sections?',
+    ],
+    ['Редактировать расположение', 'Edit layout'],
+    ['Готово', 'Done'],
+    ['Блок выше', 'Move block up'],
+    ['Блок ниже', 'Move block down'],
+    ['Карточка назад', 'Move card earlier'],
+    ['Карточка вперёд', 'Move card later'],
     ['Средний рост год к году', 'Average year-over-year growth'],
     ['Таблица недоступна (код', 'Sheet unavailable (code'],
     ['за последние 12 месяцев', 'for the last 12 months'],
@@ -397,3 +400,60 @@ const EN0 = [
       : s,
   MNr = MN.slice(),
   MNe = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+const cardHints = {
+  home: {
+    'Максимальная зарплата': [
+      'Самая большая зарплата в одной компании за полный завершённый месяц. Премии и подработки не входят. Если вы начали в середине месяца, этот месяц для новой компании пропускается.',
+      'Highest salary from one company for a full, completed month. Bonuses and side jobs are excluded. If you joined mid-month, that month is skipped for the new employer.',
+    ],
+    'Рекорд месяца': [
+      'Самый высокий суммарный доход за месяц по всем компаниям. Включает зарплаты, премии и подработки. Учитываются и неполные месяцы. Диапазон дат показывает соседние месяцы с доходом не ниже 97% рекорда.',
+      'Highest monthly income across all companies, including salaries, bonuses and side jobs. Partial months count. A date range includes adjacent months that reached at least 97% of the record.',
+    ],
+  },
+  career: {
+    'Повышений в компаниях': [
+      'Сколько раз оклад вырос между соседними записями одной компании. Оклады сравниваются в валюте отчёта по курсу на начало каждого периода.',
+      'Number of increases between consecutive salary entries at the same company. Each salary is converted at the rate on its start date.',
+    ],
+    'Повышение раз в': [
+      'Среднее число месяцев от начала предыдущего оклада до повышения в той же компании. Учитываются только переходы с ростом оклада.',
+      'Average months from the start of a salary period to a raise at the same company. Only increases count.',
+    ],
+    'Смен работы': [
+      'Сколько раз в истории окладов за одной компанией следовала другая. Переходы с нулевого оклада пропускаются. Параллельные договоры тоже могут попасть в подсчёт.',
+      'Counts consecutive salary entries at different companies, excluding moves from a zero salary. Overlapping contracts can also count.',
+    ],
+    'Лучший скачок при смене': [
+      'Наибольшее процентное изменение оклада при переходе в другую компанию. Если оклад каждый раз снижался, показано наименьшее снижение.',
+      'Largest percentage change in salary when switching companies. If all changes were negative, this is the smallest drop.',
+    ],
+    'Зарплата сейчас': [
+      'Сумма всех действующих сегодня месячных окладов по текущему курсу. Премии и подработки не входят.',
+      'Sum of all monthly salaries active today at current exchange rates. Excludes bonuses and side jobs.',
+    ],
+    'Рост номинальный': [
+      'На сколько процентов текущая зарплата отличается от зарплаты за первый месяц с положительным окладом. Неполный месяц пересчитывается на полный. Инфляция не учитывается.',
+      'Percentage change from the first positive monthly salary to today’s salary, before inflation. A partial first month is scaled to a full month.',
+    ],
+    'Рост реальный': [
+      'Первая положительная зарплата пересчитывается в сегодняшние цены и сравнивается с текущей. Положительный результат означает, что покупательная способность выросла.',
+      'Compares today’s salary with the first positive monthly salary in today’s prices. A positive result means purchasing power increased.',
+    ],
+  },
+  years: {
+    '12 мес. к предыдущим': [
+      'Сравнение среднего дохода за месяц за последние 12 месяцев, включая текущий, с предыдущими 12 месяцами. Входят премии и подработки. Основной процент учитывает инфляцию.',
+      'Compares average monthly income in the last 12 months, including this month, with the preceding 12. Includes bonuses and side jobs. The main figure accounts for inflation.',
+    ],
+    'Средний рост год к году': [
+      'Для каждой пары соседних лет сравниваем средний доход за месяц. Затем берём среднее арифметическое полученных процентов. Основное значение учитывает инфляцию.',
+      'Compares average monthly income in consecutive years, then takes the arithmetic mean of those percentage changes. The main figure accounts for inflation.',
+    ],
+    'Среднегодовой рост': [
+      'На сколько процентов должен был бы расти средний месячный доход каждый год, чтобы от первого года с доходом прийти к текущему уровню. Учитывается сложный процент, в основном значении также учтена инфляция.',
+      'Constant annual rate that would take average monthly income from the first positive year to the current level, with compounding. The main figure accounts for inflation.',
+    ],
+  },
+};

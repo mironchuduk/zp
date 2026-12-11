@@ -1207,3 +1207,21 @@ svg {
   font-size: 14px;
   font-weight: 600;
 }
+
+.card-hint {
+  background: transparent;
+  padding: 0;
+  margin-left: auto;
+  flex: none;
+  position: relative;
+}
+.card-hint::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+.card-hint:hover,
+.card-hint:focus-visible {
+  color: var(--ac);
+  border-color: currentColor;
+}
