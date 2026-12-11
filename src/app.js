@@ -569,7 +569,7 @@ function showTip(el, cx, cy, touch) {
     if (y + h > innerHeight - 8) y = Math.max(8, cy - 14 - h);
   }
   tip.style.left = x + 'px';
-  tip.style.top = y + 'px';
+  tip.style.top = Math.max(8, Math.min(y, innerHeight - h - 8)) + 'px';
   if (el !== curHit) {
     clearMark();
     mark(el);
@@ -690,6 +690,10 @@ document.addEventListener('click', (e) => {
   } else if (t.dataset.i != null) {
     sel = sel == +t.dataset.i ? null : +t.dataset.i;
     draw();
+    if (sel !== null && matchMedia('(hover:none)').matches) {
+      const hit = document.querySelector(`rect[data-i="${sel}"]`);
+      if (hit) showTip(hit, e.clientX, e.clientY, true);
+    }
   } else if (sel != null && !(t.closest && t.closest('#det'))) {
     sel = null;
     draw();

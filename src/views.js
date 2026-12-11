@@ -25,7 +25,31 @@ function nice(v) {
     f = v / 4 / e;
   return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * e;
 }
-function chart(ms, vis, main, k0) {
+function incomeParts(m, vis) {
+  const parts = [];
+  for (const { k, name } of D.C) {
+    if (!vis[k]) continue;
+    const color = COL[k % COL.length];
+    const add = (value, label, opacity = 1) => {
+      if (value > 0) parts.push({ value, name, label, color, opacity });
+    };
+    add(m.s[k] - m.jobs[k], 'Зарплата');
+    add(m.jobs[k], 'Подработка');
+    add(m.p[k], 'Премия', 0.4);
+  }
+  return parts;
+}
+function incomeTip(m, parts, total) {
+  const money = (v) => v.toLocaleString(LOC(), { maximumFractionDigits: 2 }) + '&nbsp;' + sym();
+  const rows = parts
+    .map(
+      ({ name, label, color, opacity, value }) =>
+        `<div class="income-row"><i style="background:${color};opacity:${opacity}"></i><span>${name}<small>${label}</small></span><strong>${money(value)}</strong></div>`,
+    )
+    .join('');
+  return `<div class="income-tip"><b>${mname(m)}</b>${rows}<div class="income-total"><span>Итого</span><strong>${money(total)}</strong></div></div>`;
+}
+function chart(ms, vis, main) {
   const W = CW(),
     H = main ? 250 : 200,
     pb = 22,
@@ -44,27 +68,28 @@ function chart(ms, vis, main, k0) {
   }
   ms.forEach((m, j) => {
     const x = pl + j * bw;
+    const parts = incomeParts(m, vis);
+    const left = x + (bw - bwid) / 2,
+      right = left + bwid;
     let a = 0;
-    D.C.forEach((c) => {
-      if (!vis[c.k]) return;
-      [
-        [m.s[c.k], 1],
-        [m.p[c.k], 0.4],
-      ].forEach(([v, o]) => {
-        if (v > 0) {
-          g += `<rect class="bar" x="${x + (bw - bwid) / 2}" y="${y(a + v)}" width="${bwid}" height="${y(a) - y(a + v)}" fill="${COL[c.k % 6]}" opacity="${o}" rx="2"/>`;
-          a += v;
-        }
-      });
+    parts.forEach(({ value, color, opacity }, index) => {
+      const bottom = y(a);
+      a += value;
+      const top = y(a);
+      // Leave even the smallest payments visible.
+      const gap = index ? Math.min(1.2, (bottom - top) / 3) : 0;
+      const radius = index === parts.length - 1 ? Math.min(3, bwid / 2, bottom - top - gap) : 0;
+      const edge = radius
+        ? `V${top + radius} Q${left} ${top} ${left + radius} ${top} H${right - radius} Q${right} ${top} ${right} ${top + radius}`
+        : `V${top} H${right}`;
+      g += `<path class="bar" d="M${left} ${bottom - gap} ${edge} V${bottom - gap} Z" fill="${color}" opacity="${opacity}"/>`;
     });
     if (ms.length <= 14 && a > 0)
       g += `<text x="${x + bw / 2}" y="${y(a) - 6}" text-anchor="middle" style="fill:var(--ink);font-size:11px;font-weight:600;pointer-events:none">${n0(a)}</text>`;
     if (ms.length <= 14 || j % Math.ceil(ms.length / 10) == 0)
       g += `<text x="${x + bw / 2}" y="${H - 5}" text-anchor="middle">${MN[m.idx % 12]} ${String(Math.floor(m.idx / 12)).slice(2)}</text>`;
-    const tp = main
-      ? `<b>${mname(m)}</b><br>${$$(m.tot)}${m.prT > 0 ? '<br>из них премии ' + $$(m.prT) : ''}`
-      : `<b>${mname(m)}</b><br>${$$(m.s[k0] + m.p[k0])}${m.p[k0] > 0 ? '<br>из них премия ' + $$(m.p[k0]) : ''}`;
-    g += `<rect ${main ? `data-i="${m.i}"` : ''} data-m="1" data-tip="${tp.replace(/"/g, '&quot;')}" x="${x}" y="0" width="${bw}" height="${H - pb}" fill="${main && sel == m.i ? '#6c4de022' : 'transparent'}"/>`;
+    const tp = incomeTip(m, parts, a);
+    g += `<rect ${main ? `data-i="${m.i}"` : ''} data-m="1" data-tip="${esc(tp)}" x="${x}" y="0" width="${bw}" height="${H - pb}" fill="${main && sel == m.i ? '#6c4de022' : 'transparent'}"/>`;
   });
   return `<svg viewBox="0 0 ${W} ${H}" width="100%">${g}</svg>`;
 }
@@ -270,12 +295,14 @@ function home() {
     )}
  ${
    m
-     ? `<div class="s" id="det"><b>${mname(m)}:</b> ${D.C.map(
-         (c) =>
-           `${c.name} ${n0(m.s[c.k] - m.jobs[c.k])}${m.jobs[c.k] ? ' + Подработка ' + n2(m.jobs[c.k]) : ''}${m.p[c.k] > 0 ? ' + премия ' + n0(m.p[c.k]) : ''}`,
+     ? `<div class="s" id="det"><b>${mname(m)}:</b> ${incomeParts(
+         m,
+         D.C.map((c) => !hide.has(c.k)),
        )
-         .filter((t, k) => m.s[k] || m.p[k])
-         .join(' · ')} → <b>${$$(m.tot)}</b></div>`
+         .map((p) => p.name + ' · ' + p.label + ' ' + $$(p.value))
+         .join(
+           ' · ',
+         )} → <b>${$$(m.s.reduce((sum, v, k) => (hide.has(k) ? sum : sum + v + m.p[k]), 0))}</b></div>`
      : ''
  }</div>`,
   )}${B('growth', growthBlock())}${B('dist', dist(ms))}${B('prem', premBlock(ms))}${B('fx', fxBlock(ms))}`;
@@ -357,7 +384,6 @@ function det(c) {
    ms,
    D.C.map((_, j) => j == k),
    false,
-   k,
  )}
  <div class="cols"><div><div class="cap">Зарплата по периодам</div><table>${srw
    .filter((r) => !r.gig)
