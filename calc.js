@@ -13,16 +13,25 @@ function rows(csv){const T=parseCSV(csv.replace(/^\uFEFF/,'')),h=(T[0]||[]).map(
   if(gig&&(!(a>0)||!Number.isFinite(a)||e&&e<s||((!isNaN(hours)||!isNaN(rate))&&!(hours>0&&rate>0&&Math.abs(hours*rate-a)<0.0051))))throw Error('Строка '+(i+2)+': проверьте подработку');
   out.push({gig,hours:hours||'',rate:rate||'',c:r[ic].trim(),p:(r[it]||'').trim()=='Премия',s,e:gig&&!e?s:e,a,cur:cu,pay})});
  if(!out.length)throw new Error('В таблице нет данных');return out}
+// Номер дня UTC, 0 = четверг 01.01.1970.
+const weekday=d=>((d+3)%7+7)%7<5;
+function workdays(a,b){
+ if(!(b>=a))return 0;
+ const weeks=Math.floor((b-a+1)/7);
+ let count=weeks*5;
+ for(let d=a+weeks*7;d<=b;d++)if(weekday(d))count++;
+ return count;
+}
 function compute(R,o){
  const now=o.now||new Date(),cur=ms(now),H=o.hours,I=o.infl,fx=o.fx||(()=>1),cp=o.cpi||(i=>Math.pow(1+I,i/12)),rl=(g,a,b)=>g==null?null:(1+g)/(cp(b)/cp(a))-1;
  const cos=[...new Set(R.map(r=>r.c))],first=Math.min(...R.map(r=>ms(r.s))),n=cur-first+1,K=cos.length;
  const U=(y,m,d)=>Date.UTC(y,m,d)/864e5,UD=d=>U(d.getFullYear(),d.getMonth(),d.getDate());
  const fd=U(Math.floor(first/12),first%12,1),ed=U(Math.floor(cur/12),cur%12+1,0),T=ed-fd+1,td=Math.min(UD(now),ed),dtot=new Float64Array(T);
  const md=[],dm=new Int32Array(T);let off=0;
- for(let i=0;i<n;i++){const idx=first+i,dim=new Date(Date.UTC(Math.floor(idx/12),idx%12+1,0)).getUTCDate();md.push(dim);for(let j=0;j<dim;j++)dm[off+j]=i;off+=dim}
+ for(let i=0;i<n;i++){const idx=first+i,dim=new Date(Date.UTC(Math.floor(idx/12),idx%12+1,0)).getUTCDate();md.push(workdays(fd+off,fd+off+dim-1));for(let j=0;j<dim;j++)dm[off+j]=i;off+=dim}
  const cv=cos.map(()=>new Uint8Array(T)),sal=cos.map(()=>Array(n).fill(0)),pr=cos.map(()=>Array(n).fill(0));
  // зарплата: пропорционально дням месяца, в которые человек числился в компании
- R.forEach(r=>{if(r.p||r.gig)return;const k=cos.indexOf(r.c),a=Math.max(UD(r.s),fd),b=Math.min(r.e?UD(r.e):td,td);for(let d=a;d<=b;d++){cv[k][d-fd]=1;const i=dm[d-fd],v=r.a*fx(r.cur,d)/md[i];sal[k][i]+=v;dtot[d-fd]+=v}});
+ R.forEach(r=>{if(r.p||r.gig)return;const k=cos.indexOf(r.c),a=Math.max(UD(r.s),fd),b=Math.min(r.e?UD(r.e):td,td);for(let d=a;d<=b;d++){if(!weekday(d))continue;cv[k][d-fd]=1;const i=dm[d-fd],v=r.a*fx(r.cur,d)/md[i];sal[k][i]+=v;dtot[d-fd]+=v}});
  // премия: если указан период (Начало и Конец), делится по дням работы в этой компании внутри периода;
  // если конца нет, как раньше: год до даты в «Начало»
  R.forEach(r=>{if(!r.p)return;const k=cos.indexOf(r.c),P=UD(r.s),hasP=!!r.e,amt=r.a*fx(r.cur,r.pay?UD(r.pay):hasP?UD(r.e):P);if(!hasP&&P>ed)return;
@@ -34,8 +43,11 @@ function compute(R,o){
  for(let d=0;d<T;d++)if(cv.some(days=>days[d]))salaryDays[dm[d]]++;
  for(const r of R.filter(r=>r.gig)){
    const k=cos.indexOf(r.c),a=UD(r.s),b=r.e?UD(r.e):a;
-   const v=r.a*fx(r.cur,r.pay?UD(r.pay):b)/(b-a+1);
+   const days=workdays(a,b);
+   if(!days)continue;
+   const v=r.a*fx(r.cur,r.pay?UD(r.pay):b)/days;
    for(let d=a;d<=Math.min(td,b);d++){
+     if(!weekday(d))continue;
      const j=d-fd,i=dm[j];
      cv[k][j]=1; jobs[k][i]+=v; dtot[j]+=v;
    }
@@ -61,5 +73,5 @@ function compute(R,o){
  const rec=M.reduce((a,m)=>m.tot>a.tot?m:a,M[0]);
  return{fx,f,M,C,first,cur,daySum:(a,b)=>{let s=0;for(let d=Math.max(a,fd);d<=Math.min(b,ed);d++)s+=dtot[d-fd];return s},l12,p12,all,ys,base,cagr,cagrR:base&&N>0&&cagr!=null?Math.pow((last.am/base.am)/(cp(last.y*12+5)/cp(base.y*12+5)),1/N)-1:null,avgG:avg(gg),avgR:avg(rr),
   salNow,rateNow:nAct?salNow/H:null,rec,longest:C.reduce((a,c)=>c.mo>a.mo?c:a,C[0])}}
-const api={rows,compute};if(typeof module!='undefined')module.exports=api;else root.Calc=api;
+const api={rows,compute,workdays};if(typeof module!='undefined')module.exports=api;else root.Calc=api;
 })(this);
