@@ -121,12 +121,12 @@ function dist(ms) {
   let off = 0;
   const arcs = C.map((x) => {
     const f = x.t / T,
-      s = `<circle r="${R}" cx="90" cy="90" fill="none" stroke="${COL[x.c.k % 6]}" stroke-width="26" stroke-dasharray="${Math.max(f * Ln - (C.length > 1 ? 2 : 0), 0.1)} ${Ln}" stroke-dashoffset="${-off * Ln}" transform="rotate(-90 90 90)" data-tip="<b>${x.c.name}</b><br>${$$(x.t)} · ${pct(f)}"/>`;
+      s = `<circle data-motion="arc-${x.c.k}" r="${R}" cx="90" cy="90" fill="none" stroke="${COL[x.c.k % 6]}" stroke-width="26" stroke-dasharray="${Math.max(f * Ln - (C.length > 1 ? 2 : 0), 0.1)} ${Ln}" stroke-dashoffset="${-off * Ln}" transform="rotate(-90 90 90)" data-tip="<b>${x.c.name}</b><br>${$$(x.t)} · ${pct(f)}"/>`;
     off += f;
     return s;
   }).join('');
   return `<div class="card big"><div class="cap">Вклад компаний, ${lab}</div><div class="dist"><svg viewBox="0 0 180 180" width="180" height="180">${arcs}<text x="90" y="86" text-anchor="middle" style="font-size:17px;font-weight:700;fill:var(--ink)">${$$(T)}</text><text x="90" y="104" text-anchor="middle" style="font-size:10px">всего</text></svg>
- <div>${C.map((x) => `<div class="dr"><div><i class="dot" style="background:${COL[x.c.k % 6]}"></i><b>${x.c.name}</b></div><div class="dbar"><span style="width:${(x.t / T) * 100}%;background:${COL[x.c.k % 6]}"></span></div><div class="r"><b>${$$(x.t)}</b> · ${pct(x.t / T)}${x.p > 0.005 ? `<small>в т.ч. премии ${$$(x.p)}</small>` : ''}</div></div>`).join('')}</div></div></div>`;
+ <div>${C.map((x) => `<div data-motion="row-${x.c.k}" class="dr"><div><i class="dot" style="background:${COL[x.c.k % 6]}"></i><b>${x.c.name}</b></div><div class="dbar"><span style="width:${(x.t / T) * 100}%;background:${COL[x.c.k % 6]}"></span></div><div class="r"><b>${$$(x.t)}</b> · ${pct(x.t / T)}${x.p > 0.005 ? `<small>в т.ч. премии ${$$(x.p)}</small>` : ''}</div></div>`).join('')}</div></div></div>`;
 }
 const plab = () =>
   per == 'all' || per == 'now'
@@ -184,7 +184,7 @@ function premBlock(ms) {
       `<div class="sb" style="height:${h}px"><span style="width:${(1 - p / t) * 100}%;background:var(--ac)"></span><span style="width:${(p / t) * 100}%;background:#e4607a"></span></div>`;
   return `<div class="card big"><div class="cap">Доля премий в доходе, ${plab()}${ni('Сколько дохода за период пришло из премий, в целом и по каждой компании.')}</div>
  <div class="pm"><div><div class="big2">${pct(P / T)}</div><div class="s">${P > 0 ? $$(P) + ' из ' + $$(T) : 'премий за период не было'}</div></div><div>${bar(P, T, 16)}<div class="leg" style="margin-top:10px"><span style="cursor:default"><i class="dot" style="background:var(--ac)"></i>зарплата ${$$(T - P - J)}${J ? ' · Подработки ' + $$(J) : ''}</span><span style="cursor:default"><i class="dot" style="background:#e4607a"></i>премии ${$$(P)}</span></div></div></div>
- ${C.map((x) => `<div class="dr" style="grid-template-columns:150px 1fr 190px"><div><i class="dot" style="background:${COL[x.c.k % 6]}"></i><b>${x.c.name}</b></div>${bar(x.p, x.t, 8)}<div class="r"><b>${pct(x.p / x.t)}</b><small>${$$(x.p)} из ${$$(x.t)}</small></div></div>`).join('')}</div>`;
+ ${C.map((x) => `<div data-motion="row-${x.c.k}" class="dr" style="grid-template-columns:150px 1fr 190px"><div><i class="dot" style="background:${COL[x.c.k % 6]}"></i><b>${x.c.name}</b></div>${bar(x.p, x.t, 8)}<div class="r"><b>${pct(x.p / x.t)}</b><small>${$$(x.p)} из ${$$(x.t)}</small></div></div>`).join('')}</div>`;
 }
 function growthBlock() {
   const t = new Date(),
@@ -407,7 +407,7 @@ function cos() {
     .map((c) => {
       const o = ex.has(c.k),
         col = COL[c.k % 6];
-      return `<div class="card co ${o ? 'open' : ''}" style="border-color:${col}55"><div class="ch" data-co="${c.k}"><div class="cap"><i class="dot" style="background:${col}"></i>${c.name}<span class="chev">${o ? '▴' : '▾'}</span></div><div class="v">${$$(c.t)}</div><div class="s">${c.from ? dt(c.from) + ' — ' + (c.open ? 'н.в.' : dt(c.to)) + ' · ' + fm(c.mo) + ' мес.' : 'Только премии'}<br>${(c.share * 100).toFixed(1).replace('.', DS())}% дохода · премии ${$$(c.pr)} (${pct(c.t ? c.pr / c.t : 0)})</div><div class="s" style="margin-top:10px;color:var(--ink)">${$$(c.am)} в мес. · ${$$(c.ay)} в год · ${n2(c.hr)} ${sym()}/ч</div></div>${o ? det(c) : ''}</div>`;
+      return `<div data-motion="company-${c.k}" class="card co ${o ? 'open' : ''}" style="border-color:${col}55"><div class="ch" data-co="${c.k}"><div class="cap"><i class="dot" style="background:${col}"></i>${c.name}<span class="chev">${o ? '▴' : '▾'}</span></div><div class="v">${$$(c.t)}</div><div class="s">${c.from ? dt(c.from) + ' — ' + (c.open ? 'н.в.' : dt(c.to)) + ' · ' + fm(c.mo) + ' мес.' : 'Только премии'}<br>${(c.share * 100).toFixed(1).replace('.', DS())}% дохода · премии ${$$(c.pr)} (${pct(c.t ? c.pr / c.t : 0)})</div><div class="s" style="margin-top:10px;color:var(--ink)">${$$(c.am)} в мес. · ${$$(c.ay)} в год · ${n2(c.hr)} ${sym()}/ч</div></div>${o ? det(c) : ''}</div>`;
     })
     .join('')}</div>`;
 }
@@ -488,11 +488,12 @@ function salChart(M, rate, real) {
     pl = Math.max(42, n0(mx).length * 7.4 + 14),
     bw = (W - pl) / M.length,
     y = (v) => pt + (H - pt - pb) * (1 - v / mx);
-  let g = '';
+  let g = '<g class="income-axis">';
   for (let t = 0; t <= sc.n; t++) {
     const v = sc.step * t;
     g += `<line x1="${pl}" x2="${W}" y1="${y(v)}" y2="${y(v)}" style="stroke:var(--line)"/><text x="${pl - 6}" y="${y(v) + 4}" text-anchor="end">${n0(v)}</text>`;
   }
+  g += '</g>';
   const pts = (v) => M.map((m, j) => `${pl + j * bw},${y(v[j])} ${pl + (j + 1) * bw},${y(v[j])}`).join(' ');
   g += `<polyline fill="none" stroke="#6c4de0" stroke-width="2.5" points="${pts(rate)}"/><polyline fill="none" stroke="#e4607a" stroke-width="2.5" stroke-dasharray="6 4" points="${pts(real)}"/>`;
   M.forEach((m, j) => {
@@ -500,7 +501,7 @@ function salChart(M, rate, real) {
       g += `<text x="${pl + j * bw}" y="${H - 5}" text-anchor="middle">${Math.floor(m.idx / 12)}</text>`;
     g += `<rect data-m="1" data-hy="${y(rate[j])}" data-hc="#6c4de0" data-hy2="${y(real[j])}" data-hc2="#e4607a" data-tip="${qt(`<b>${mname(m)}</b><br>зарплата: ${$$(rate[j])}<br>в ценах сегодня: ${$$(real[j])}`)}" x="${pl + j * bw}" y="0" width="${bw}" height="${H - pb}" fill="transparent"/>`;
   });
-  return `<svg viewBox="0 0 ${W} ${H}" width="100%">${g}</svg>`;
+  return `<svg class="salary-chart" viewBox="0 0 ${W} ${H}" width="100%">${g}</svg>`;
 }
 function career() {
   const M = D.completedMonths,
