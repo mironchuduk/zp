@@ -610,7 +610,7 @@ function wrap(v, L) {
   return L.filter((x) => x.html)
     .map(
       (x) =>
-        `<div class="blk" data-b="${x.id}" data-view="${v}">${x.html}<span class="mv"><b data-mv="-1">↑</b><b data-mv="1">↓</b><i class="gr" title="Перетащить">⠿</i></span></div>`,
+        `<div class="blk" data-b="${x.id}" data-view="${v}"><span class="mv"><button data-mv="-1" aria-label="Блок выше">↑</button><button data-mv="1" aria-label="Блок ниже">↓</button><i class="gr" title="Перетащить">⠿</i></span>${x.html}</div>`,
     )
     .join('');
 }
@@ -620,7 +620,44 @@ const saveOrder = (v) => {
   );
 };
 let drag = null;
+const layoutButton = $('#layoutEdit'),
+  resetButton = $('#rst');
+let editingView = null;
+function updateLayoutTools() {
+  const available = D && !document.body.classList.contains('auth') && $('#main .blk');
+  if (editingView && (!available || editingView !== view)) {
+    editingView = null;
+    syncSettings();
+  }
+  const editing = editingView !== null;
+  document.body.classList.toggle('editing', editing);
+  layoutButton.hidden = !available;
+  layoutButton.title = T(editing ? 'Готово' : 'Редактировать расположение');
+  layoutButton.setAttribute('aria-label', layoutButton.title);
+  layoutButton.querySelector('span').textContent = T('Готово');
+  resetButton.hidden = !editing;
+  resetButton.textContent = T('Сбросить расположение');
+  if (!editing)
+    document
+      .querySelectorAll('.blk[draggable],.card[draggable]')
+      .forEach((el) => el.removeAttribute('draggable'));
+}
+layoutButton.onclick = () => {
+  if (editingView) syncSettings();
+  editingView = editingView ? null : view;
+  updateLayoutTools();
+};
+document.addEventListener('keydown', (e) => {
+  if (editingView && e.key === 'Escape') layoutButton.click();
+});
+document.addEventListener('mouseup', () => {
+  if (!drag)
+    document
+      .querySelectorAll('.blk[draggable],.card[draggable]')
+      .forEach((el) => el.removeAttribute('draggable'));
+});
 document.addEventListener('click', (e) => {
+  if (!editingView) return;
   const a = e.target.closest && e.target.closest('[data-mv]');
   if (!a) return;
   const b = a.closest('.blk'),
@@ -633,16 +670,17 @@ document.addEventListener('click', (e) => {
 });
 document.addEventListener('mousedown', (e) => {
   const g = e.target.closest && e.target.closest('.gr');
-  if (g) g.closest('.blk').draggable = true;
+  if (editingView && g) g.closest('.blk').draggable = true;
 });
 document.addEventListener('dragstart', (e) => {
+  if (!editingView) return;
   const b =
     e.target.closest &&
     (e.target.closest('.card[draggable=true]') || e.target.closest('.blk[draggable=true]'));
   if (!b) return;
   drag = b;
   e.dataTransfer.effectAllowed = 'move';
-  e.dataTransfer.setData('text/plain', b.dataset.b);
+  e.dataTransfer.setData('text/plain', b.dataset.b || b.dataset.cid);
   b.classList.add('dragging');
 });
 document.addEventListener('dragover', (e) => {
@@ -662,7 +700,8 @@ document.addEventListener('dragend', () => {
   else saveOrder(drag.dataset.view);
   drag = null;
 });
-$('#rst').onclick = () => {
+resetButton.onclick = () => {
+  if (!editingView || !confirm(T('Сбросить расположение блоков и карточек во всех разделах?'))) return;
   Object.keys(localStorage)
     .filter((k) => k.startsWith('ord_') || k.startsWith('oc_'))
     .forEach((k) => delete localStorage[k]);
@@ -685,6 +724,7 @@ const cardOrder = () =>
     localStorage['oc_' + g.dataset.g] = JSON.stringify([...g.children].map((c) => c.dataset.cid));
   };
 document.addEventListener('click', (e) => {
+  if (!editingView) return;
   const a = e.target.closest && e.target.closest('[data-mc]');
   if (!a) return;
   const c = a.closest('.card'),
@@ -697,7 +737,7 @@ document.addEventListener('click', (e) => {
 });
 document.addEventListener('mousedown', (e) => {
   const g = e.target.closest && e.target.closest('.gc');
-  if (g) g.closest('.card').draggable = true;
+  if (editingView && g) g.closest('.card').draggable = true;
 });
 document.addEventListener('dragover', (e) => {
   if (!drag || !drag.classList.contains('card')) return;

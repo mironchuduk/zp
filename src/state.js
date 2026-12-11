@@ -59,4 +59,4 @@ $('#nav').onclick = (e) => {
   }
 };
 const card = (ic, l, v, s, c = '') =>
-  `<div class="card" data-cid="${l}"><span class="mc"><b data-mc="-1">‹</b><b data-mc="1">›</b><i class="gc" title="Перетащить">⠿</i></span><div class="cap"><span class="ic">${ic}</span>${l}</div><div class="v ${c}">${v}</div><div class="s">${s || ''}</div></div>`;
+  `<div class="card" data-cid="${l}"><span class="mc"><button data-mc="-1" aria-label="Карточка назад">‹</button><button data-mc="1" aria-label="Карточка вперёд">›</button><i class="gc" title="Перетащить">⠿</i></span><div class="cap"><span class="ic">${ic}</span>${l}</div><div class="v ${c}">${v}</div><div class="s">${s || ''}</div></div>`;

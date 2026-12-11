@@ -152,6 +152,7 @@ async function startWith(j) {
 }
 function showAuth() {
   document.body.classList.add('auth');
+  updateLayoutTools();
   const reg = authMode == 'register';
   $('#main').innerHTML =
     T(`<div class="card big auth-card"><div class="logo" style="margin:0">zp</div><div class="tabs"><button class="btn ${reg ? 'sec' : ''}" data-act="tab" data-m="login">Вход</button><button class="btn ${reg ? '' : 'sec'}" data-act="tab" data-m="register">Регистрация</button></div>
@@ -409,15 +410,26 @@ $('#lo').onclick = async () => {
   D = null;
   showAuth();
 };
+let savingSettings = false;
+async function syncSettings() {
+  if (!ME || savingSettings) return;
+  const user = ME,
+    data = snap();
+  if (data === lastSnap) return;
+  savingSettings = true;
+  try {
+    await Api.saveSettings(JSON.parse(data));
+    if (ME === user) lastSnap = data;
+  } catch {
+    // The next scheduled sync retries unsaved changes.
+    return;
+  } finally {
+    savingSettings = false;
+  }
+  if (ME === user && data !== snap()) syncSettings();
+}
 {
-  const iv = setInterval(() => {
-    if (!ME) return;
-    const s = snap();
-    if (s !== lastSnap) {
-      lastSnap = s;
-      Api.saveSettings(JSON.parse(s)).catch(() => {});
-    }
-  }, 4000);
+  const iv = setInterval(syncSettings, 4000);
   if (iv && iv.unref) iv.unref();
 }
 async function bootBackend() {
@@ -477,6 +489,10 @@ const startTicker = () => {
     });
 };
 function draw() {
+  renderView();
+  updateLayoutTools();
+}
+function renderView() {
   hidePop();
   hideTip();
   document.querySelectorAll('nav a').forEach((a) => (a.className = a.dataset.v == view ? 'on' : ''));
