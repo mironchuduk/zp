@@ -1,4 +1,5 @@
 const EN0 = [
+    ['Пересечение окладов', 'Overlapping salaries'],
     ['Только премии', 'Bonuses only'],
     ['Нет записей с наступившей датой начала', 'No entries have started yet'],
     [

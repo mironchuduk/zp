@@ -358,7 +358,36 @@
       longest: C.reduce((a, c) => (c.mo > a.mo ? c : a), C[0]),
     };
   }
-  const api = { rows, compute, workdays, started };
+  // Даты формы и API в формате YYYY-MM-DD. Обе границы включены.
+  function salaryOverlaps(incoming, existing = []) {
+    const groups = new Map();
+    const conflicts = [];
+    for (const entry of [...existing, ...incoming]) {
+      if (entry.type !== 'Зарплата') continue;
+      const key = entry.company.trim().replace(/\s+/g, ' ').toLowerCase();
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(entry);
+    }
+    const added = new Set(incoming);
+    for (const group of groups.values()) {
+      group.sort((a, b) => a.start.localeCompare(b.start));
+      // Сравниваем с самым длинным активным периодом. Для старых строк
+      // учитываем только входящие записи, чтобы не повторять старые конфликты.
+      let longest, longestIncoming;
+      for (const entry of group) {
+        const prior = added.has(entry) ? longest : longestIncoming;
+        if (prior && (!prior.end || prior.end >= entry.start)) conflicts.push([prior, entry]);
+        if (!longest || (longest.end && (!entry.end || entry.end > longest.end))) longest = entry;
+        if (
+          added.has(entry) &&
+          (!longestIncoming || (longestIncoming.end && (!entry.end || entry.end > longestIncoming.end)))
+        )
+          longestIncoming = entry;
+      }
+    }
+    return conflicts;
+  }
+  const api = { rows, compute, workdays, started, salaryOverlaps };
   if (typeof module != 'undefined') module.exports = api;
   else root.Calc = api;
 })(this);

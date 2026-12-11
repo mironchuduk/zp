@@ -59,3 +59,29 @@ test('Курс валют нельзя подменять единицей пр�
   const fx = await context.getFx([entry]);
   assert.equal(2100 * fx('BYN', Math.floor(Date.now() / 86400000)), 700);
 });
+
+const { salaryOverlaps } = require('../src/calc.js');
+const jan = { company: 'Demo', type: 'Зарплата', start: '2024-01-01', end: '2024-01-31' };
+const feb = { ...jan, start: '2024-02-01', end: '' };
+
+test('Граница периодов включается, соседние периоды разрешены', () => {
+  assert.equal(salaryOverlaps([feb], [jan]).length, 0);
+  const raise = { ...feb, start: jan.end, company: ' demo ' };
+  assert.deepEqual(salaryOverlaps([raise], [jan]), [[jan, raise]]);
+  assert.deepEqual(salaryOverlaps([jan], [raise]), [[jan, raise]]);
+});
+test('Открытые оклады, вложенные периоды и пересечения внутри импорта', () => {
+  const open = { ...jan, end: null };
+  const nested = { ...jan, start: '2024-01-15' };
+  assert.equal(salaryOverlaps([feb, nested, open]).length, 2);
+  assert.equal(salaryOverlaps([feb], [open, nested]).length, 1);
+  assert.equal(salaryOverlaps([open], [feb]).length, 1);
+});
+test('Другие компании, премии, подработки и старые конфликты не мешают сохранению', () => {
+  const entries = [
+    { ...jan, company: 'Other' },
+    { ...jan, type: 'Премия' },
+    { ...jan, type: 'Подработка' },
+  ];
+  assert.deepEqual(salaryOverlaps(entries, [jan, { ...jan }]), []);
+});
