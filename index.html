@@ -78,8 +78,13 @@
         </div>
       </aside>
       <main id="main">
-        <div class="hd"></div>
-        <div class="card">Загружаю данные…</div>
+        <div class="skeleton" role="status" aria-label="Загружаю данные">
+          <div class="hd"></div>
+          <div class="card">
+            <div class="sk-line"></div>
+            <div class="sk-panel"></div>
+          </div>
+        </div>
       </main>
     </div>
     <script src="src/calc.js"></script>

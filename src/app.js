@@ -527,9 +527,7 @@ function renderView() {
     $('#main').innerHTML =
       ME && !ENT.length
         ? T(emptyHtml())
-        : '<div class="hd"></div><div class="card"><span class="spin"></span>' +
-          T('Загружаю данные') +
-          '…</div>';
+        : loadingSkeleton(view);
     return;
   }
   if (view == 'home' && TK === null && !TKbusy) startTicker();

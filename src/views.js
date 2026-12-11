@@ -971,3 +971,34 @@ function market() {
   const html = `${B('cpi', cpiBlock())}${MK ? B('fxavg', fxAvgBlock()) + B('fxline', fxLineBlock()) + B('fxchg', fxChgBlock()) : B('fxload', `<div class="card big"><div class="cap">Курсы валют</div><div class="s" style="margin-top:10px">${MKerr || 'Загружаю курсы НБ РБ…'}</div></div>`)}${B('src', srcBlock())}`;
   return '<h2>Курсы и инфляция</h2>' + wrap('market', L);
 }
+
+function loadingSkeleton(section) {
+  const line = '<div class="sk-line"></div>';
+  const panel = '<div class="sk-panel"></div>';
+  const card = (body) => `<div class="card big">${line}${body}</div>`;
+  const metrics = (count) =>
+    `<div class="grid" data-g="kpi">${('<div class="card">' + line.repeat(3) + '</div>').repeat(count)}</div>`;
+  const rows = card('<div class="sk-rows">' + line.repeat(7) + '</div>');
+  const chart = card(panel);
+  let body;
+  switch (section) {
+    case 'career':
+      body = card('<div class="sk-timeline">' + line.repeat(4) + '</div>') + metrics(4) + chart;
+      break;
+    case 'home':
+      body = chart + metrics(8) + chart;
+      break;
+    case 'years':
+      body = metrics(4) + chart + rows;
+      break;
+    case 'cos':
+      body = chart + rows;
+      break;
+    case 'data':
+      body = rows;
+      break;
+    default:
+      body = chart + chart;
+  }
+  return `<div class="skeleton" role="status" aria-label="${T('Загружаю данные')}"><div class="hd">${line}</div>${body}</div>`;
+}
