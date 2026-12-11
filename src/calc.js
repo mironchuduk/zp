@@ -332,6 +332,7 @@
       fx,
       f,
       M,
+      completedMonths: M.filter((m) => m.idx < cur),
       C,
       first,
       cur,
