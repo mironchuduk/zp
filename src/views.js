@@ -125,7 +125,7 @@ function dist(ms) {
     off += f;
     return s;
   }).join('');
-  return `<div class="card big"><div class="cap">Вклад компаний, ${lab}</div><div class="dist"><svg viewBox="0 0 180 180" width="180" height="180">${arcs}<text x="90" y="86" text-anchor="middle" style="font-size:17px;font-weight:700;fill:var(--ink)">${$$(T)}</text><text x="90" y="104" text-anchor="middle" style="font-size:10px">всего</text></svg>
+  return `<div class="card big"><div class="cap">Вклад компаний, ${lab}</div><div class="dist"><svg viewBox="0 0 180 180" width="180" height="180">${arcs}<text class="dist-total" x="90" y="89" text-anchor="middle" style="font-size:17px;font-weight:700;fill:var(--ink)">${n0(T)}</text><text x="90" y="105" text-anchor="middle" style="font-size:10px">всего · ${sym()}</text></svg>
  <div>${C.map((x) => `<div data-motion="row-${x.c.k}" class="dr"><div><i class="dot" style="background:${COL[x.c.k % 6]}"></i><b>${x.c.name}</b></div><div class="dbar"><span style="width:${(x.t / T) * 100}%;background:${COL[x.c.k % 6]}"></span></div><div class="r"><b>${$$(x.t)}</b> · ${pct(x.t / T)}${x.p > 0.005 ? `<small>в т.ч. премии ${$$(x.p)}</small>` : ''}</div></div>`).join('')}</div></div></div>`;
 }
 const plab = () =>
