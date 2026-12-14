@@ -1363,19 +1363,53 @@ svg {
   text-transform: uppercase;
 }
 
-#previewStatus {
+#previewStatus:not([hidden]) {
   position: fixed;
-  left: 50%;
-  transform: translateX(-50%);
-  bottom: 100px;
-  width: max-content;
-  max-width: 90vw;
+  inset-inline: 0;
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  z-index: 50;
+  margin-inline: auto;
+  width: fit-content;
+  max-width: calc(100% - 32px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 18px;
+  border-radius: 24px;
   background: var(--tipbg);
   color: var(--ink);
-  box-shadow: 0 3px 20px var(--sh);
-  border: 1px solid var(--line);
-  padding: 10px 16px;
-  font-size: 13px;
-  border-radius: 18px;
-  z-index: 50;
+  box-shadow: inset 0 0 0 1px var(--line), 0 6px 24px var(--sh);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  pointer-events: none;
+}
+#previewStatus::before {
+  content: '';
+  flex: none;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--ac);
+  border-right-color: transparent;
+  border-radius: 50%;
+}
+@media (max-width: 760px) {
+  #previewStatus:not([hidden]) {
+    bottom: calc(96px + env(safe-area-inset-bottom));
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #previewStatus::before {
+    animation: sp 0.9s linear infinite;
+  }
+  #previewStatus:not([hidden]) {
+    animation: preview-in 160ms ease-out both;
+  }
+}
+@keyframes preview-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
 }

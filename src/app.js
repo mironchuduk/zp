@@ -452,7 +452,7 @@ async function syncSettings() {
 function previewMode(active) {
   $('#previewStatus').hidden = !active;
   $('#previewStatus').textContent =
-    lang === 'en' ? 'Saved report · Updating…' : 'Сохранённый отчёт · Обновляем данные…';
+    lang === 'en' ? 'Updating report…' : 'Обновляем отчёт…';
   $('.wrap').inert = active;
   $('#tools').inert = active;
 }
