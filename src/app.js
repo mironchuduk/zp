@@ -501,11 +501,26 @@ const startTicker = () => {
       TK = false;
     });
 };
+// The ring has a 98-unit opening. Reserve padding and allow for wider digits
+// during currency transitions without measuring layout on every frame.
+function fitDistTotal(el, previous = '') {
+  if (!el) return;
+  const style = getComputedStyle(el);
+  const ctx = document.createElement('canvas').getContext('2d');
+  ctx.font = style.fontWeight + ' 17px ' + style.fontFamily;
+  const width = (text) => ctx.measureText(text).width;
+  const widest = [...'0123456789'].reduce((a, b) => (width(a) > width(b) ? a : b));
+  const bound = (text) => width(text.replace(/\d/g, widest));
+  el.style.fontSize = Math.min(17, (17 * 82) / Math.max(bound(el.textContent), bound(previous))) + 'px';
+}
+document.fonts?.addEventListener('loadingdone', () => fitDistTotal($('.dist-total')));
+
 function draw() {
   cancelAnimationFrame(currencyFrame);
   clearInterval(liveTimer);
   if (D && dayOf(reportDate) !== dayOf(reportNow())) return loadReport();
   renderView();
+  fitDistTotal($('.dist-total'));
   updateLayoutTools();
 }
 function renderView() {
@@ -704,7 +719,7 @@ function numericFields() {
     const el = node.parentElement;
     if (el.closest('button,select,[data-plot],.income-axis,.cap,.seg,.live-head,.tk>span:first-child'))
       continue;
-    const bare = el.matches('.hs:first-child small, tr[data-y] td:nth-child(6)');
+    const bare = el.matches('.dist-total, .hs:first-child small, tr[data-y] td:nth-child(6)');
     const matches = [];
     for (const m of text.matchAll(token)) {
       const end = m.index + m[0].length;
@@ -755,9 +770,12 @@ function numberSteps(before, after, steps) {
       edits.push({ start, end, from: prev.value, to: value, format: formats.get(id) });
     });
     if (!edits.length) continue;
+    const total = node.parentElement.matches('.dist-total') ? node.parentElement : null;
+    if (total) fitDistTotal(total, old.text);
     steps.push((t) => {
       if (t === 1) {
         node.data = text;
+        if (total) fitDistTotal(total);
         return;
       }
       let out = '',
