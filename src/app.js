@@ -135,17 +135,13 @@ async function refreshReport(rows, keepView = false) {
   if (!R.length) return;
   let convert;
   try {
-    convert = await getFx(R);
+    [convert] = await Promise.all([getFx(R), loadCpi(() => version === reportVersion).catch(() => {})]);
   } catch {
     if (version !== reportVersion) return;
     reportMessage = 'Курсы недоступны. Выберите другую валюту или повторите загрузку.';
     draw();
     return;
   }
-  if (version !== reportVersion) return;
-  try {
-    await loadCpi();
-  } catch {}
   if (version !== reportVersion) return;
   fx = convert;
   loadedAt = new Date();
@@ -494,7 +490,9 @@ const startTicker = () => {
   loadTicker()
     .then(() => {
       TKbusy = false;
-      if (view == 'home') draw();
+      const heading = $('#main > h2');
+      if (view === 'home' && D && heading && !heading.querySelector('.tk'))
+        heading.insertAdjacentHTML('beforeend', tickerHtml());
     })
     .catch(() => {
       TKbusy = false;

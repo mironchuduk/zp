@@ -1,0 +1,79 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const vm = require('node:vm');
+const fs = require('node:fs');
+const source = fs.readFileSync(require.resolve('../src/rates.js'), 'utf8');
+const day = 86400000;
+const today = Math.floor(Date.UTC(2026, 11, 14) / day);
+function setup(localStorage = {}) {
+  const requests = [];
+  const ctx = vm.createContext({
+    localStorage,
+    st: { cur: 'USD' },
+    fetch: async (url) => {
+      const params = new URL(url).searchParams;
+      const start = Date.parse(params.get('startdate')) / day;
+      const end = Date.parse(params.get('enddate')) / day;
+      requests.push([start, end]);
+      const rows = [];
+      for (let i = start; i <= end; i++)
+        rows.push({
+          Date: new Date(i * day).toISOString().slice(0, 10) + 'T00:00:00',
+          Cur_OfficialRate: i / 10000,
+        });
+      return { ok: true, json: async () => rows };
+    },
+  });
+  vm.runInContext(source, ctx);
+  return { ctx, requests, localStorage };
+}
+test('Параллельные чтения делят пакеты, повторное открытие использует сохранённую историю', async () => {
+  const { ctx, requests, localStorage } = setup();
+  const [full, short] = await Promise.all([
+    ctx.rateHistory('USD', today - 360, today),
+    ctx.rateHistory('USD', today - 7, today),
+  ]);
+  assert.deepEqual(requests, [
+    [today - 360, today - 1],
+    [today, today],
+  ]);
+  assert.equal(full.d[today - 1], (today - 1) / 10000);
+  assert.equal(short.d[today], today / 10000);
+  const reload = setup(localStorage);
+  await reload.ctx.rateHistory('USD', today - 100, today);
+  assert.equal(reload.requests.length, 0);
+});
+test('Догружаются только новые дни и недостающее начало периода', async () => {
+  const { ctx, requests } = setup();
+  await ctx.rateHistory('EUR', today - 10, today - 1);
+  const h = await ctx.rateHistory('EUR', today - 15, today);
+  assert.deepEqual(requests.slice(1), [
+    [today - 15, today - 11],
+    [today, today],
+  ]);
+  assert.equal(h.d[today - 5], (today - 5) / 10000);
+});
+test('Ошибка обновления не портит историю и не блокирует повторную попытку', async () => {
+  const { ctx, localStorage } = setup();
+  await ctx.rateHistory('USD', today - 10, today - 1);
+  const previous = localStorage.fx_USD;
+  const original = ctx.fetch;
+  ctx.fetch = async () => ({ ok: false, status: 503 });
+  await assert.rejects(ctx.rateHistory('USD', today - 10, today));
+  assert.equal(localStorage.fx_USD, previous);
+  ctx.fetch = original;
+  assert.equal((await ctx.rateHistory('USD', today - 10, today)).hi, today);
+});
+test('При переполнении хранилища загруженные курсы остаются доступны для расчёта', async () => {
+  const storage = new Proxy(
+    {},
+    {
+      set() {
+        throw Error('quota');
+      },
+    },
+  );
+  const { ctx } = setup(storage);
+  const h = await ctx.rateHistory('RUB', today, today);
+  assert.equal(h.d[today], today / 10000 / 100);
+});
