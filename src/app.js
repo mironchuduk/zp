@@ -107,7 +107,6 @@ function applySettings(s) {
   $('#cur').value = st.cur;
   lang = localStorage.lang || 'ru';
   setTheme(localStorage.theme || document.documentElement.dataset.theme || 'light');
-  applyLang();
   lastSnap = snap();
 }
 let liveTimer, reportDate;
@@ -135,17 +134,13 @@ async function refreshReport(rows, keepView = false) {
   if (!R.length) return;
   let convert;
   try {
-    convert = await getFx(R);
+    [convert] = await Promise.all([getFx(R), loadCpi(() => version === reportVersion).catch(() => {})]);
   } catch {
     if (version !== reportVersion) return;
     reportMessage = 'Курсы недоступны. Выберите другую валюту или повторите загрузку.';
     draw();
     return;
   }
-  if (version !== reportVersion) return;
-  try {
-    await loadCpi();
-  } catch {}
   if (version !== reportVersion) return;
   fx = convert;
   loadedAt = new Date();
@@ -154,12 +149,26 @@ async function refreshReport(rows, keepView = false) {
   setUpd();
   draw();
 }
-async function startWith(j) {
+async function startWith(j, cached) {
+  const reuse =
+    D &&
+    cached &&
+    JSON.stringify(cached) === JSON.stringify(j.entries) &&
+    dayOf(reportDate) === dayOf(reportNow());
+  const previous = snap();
+  Api.rememberReport(j.entries);
   ME = j.user;
   ENT = j.entries || [];
   $('#whoe').textContent = ME.email;
   document.body.classList.remove('auth');
   applySettings(j.settings || {});
+  if (reuse && previous === lastSnap) {
+    $('#who').style.display = '';
+    $('#navdata').style.display = '';
+    return;
+  }
+  D = null;
+  applyLang();
   await rebuild();
 }
 function showAuth() {
@@ -182,7 +191,7 @@ function handleErr(err) {
   const m = T(err.message || 'Ошибка сервера');
   if (err.code == 'auth' && ME) {
     Api.clear();
-    ME = null;
+    resetReport();
     showAuth();
     const a = $('#amsg');
     if (a) a.textContent = m;
@@ -412,15 +421,10 @@ document.addEventListener('click', async (e) => {
 document.addEventListener('keydown', (e) => {
   if (e.key == 'Enter' && e.target.closest && e.target.closest('.auth-card')) doAuth().catch(handleErr);
 });
-$('#lo').onclick = async () => {
-  await Api.logout();
+$('#lo').onclick = () => {
+  Api.logout();
   selectView('home');
-  ME = null;
-  ENT = [];
-  reportVersion++;
-  reportMessage = '';
-  R = [];
-  D = null;
+  resetReport();
   showAuth();
 };
 let savingSettings = false;
@@ -445,23 +449,93 @@ async function syncSettings() {
   const iv = setInterval(syncSettings, 4000);
   if (iv && iv.unref) iv.unref();
 }
+function previewMode(active) {
+  $('#previewStatus').hidden = !active;
+  $('#previewStatus').textContent =
+    lang === 'en' ? 'Saved report · Updating…' : 'Сохранённый отчёт · Обновляем данные…';
+  $('.wrap').inert = active;
+  $('#tools').inert = active;
+}
+
+function resetReport() {
+  reportVersion++;
+  clearInterval(liveTimer);
+  cancelAnimationFrame(currencyFrame);
+  previewMode(false);
+  closeForm();
+  hideTip();
+  hidePop();
+  tip.replaceChildren();
+  pop.replaceChildren();
+  ME = null;
+  ENT = [];
+  R = [];
+  D = null;
+  reportMessage = '';
+  updTime = null;
+  $('#whoe').textContent = '';
+  $('#who').style.display = 'none';
+  $('#upd').textContent = '';
+  $('#navdata').style.display = 'none';
+}
+
 async function bootBackend() {
-  if (!Api.token()) {
+  const token = Api.token();
+  if (!token) {
+    Api.forgetReport();
     showAuth();
     return;
   }
+  let waiting = true,
+    cached;
+  // Start the authoritative request first. Never enable writes from a snapshot.
+  const request = Api.boot();
+  if (view !== 'data')
+    Api.cachedReport()
+      .then((entries) => {
+        if (!waiting || !entries?.length || Api.token() !== token) return;
+        cached = entries;
+        previewMode(true);
+        return refreshReport(entries.map(toRow));
+      })
+      .catch(() => Api.forgetReport());
   try {
-    await startWith(await Api.boot());
+    const response = await request;
+    waiting = false;
+    if (Api.token() !== token) return;
+    previewMode(false);
+    await startWith(response, cached);
   } catch (e) {
-    if (e.code == 'auth') {
+    waiting = false;
+    if (Api.token() !== token) return;
+    resetReport();
+    if (e.code === 'auth') {
       Api.clear();
       showAuth();
-    } else
+    } else {
       $('#main').innerHTML = T(
-        `<div class="hd"></div><div class="err"><b>Не удалось загрузить данные.</b><br>${esc(e.message)}</div>`,
+        `<div class="hd"></div><div class="err"><b>Не удалось загрузить данные.</b><br>${esc(e.message)}<div class="tb"><button class="btn" id="retryBoot">Повторить загрузку</button></div></div>`,
       );
+      $('#retryBoot').onclick = () => location.reload();
+    }
   }
 }
+
+// A restored page may have missed logout events while in the back-forward cache.
+addEventListener('pageshow', (event) => {
+  if (event.persisted && useApi()) {
+    resetReport();
+    $('#main').replaceChildren();
+    location.reload();
+  }
+});
+addEventListener('storage', (event) => {
+  if (!useApi() || (event.key !== null && event.key !== 'zp_tok')) return;
+  Api.forgetReport();
+  resetReport();
+  $('#main').replaceChildren();
+  location.reload();
+});
 const load = () => (useApi() ? bootBackend() : loadCsv());
 let TK = null,
   TKbusy = false;
@@ -494,7 +568,9 @@ const startTicker = () => {
   loadTicker()
     .then(() => {
       TKbusy = false;
-      if (view == 'home') draw();
+      const heading = $('#main > h2');
+      if (view === 'home' && D && heading && !heading.querySelector('.tk'))
+        heading.insertAdjacentHTML('beforeend', tickerHtml());
     })
     .catch(() => {
       TKbusy = false;

@@ -1362,3 +1362,20 @@ svg {
 .live-grid .live-head span:first-child::first-letter {
   text-transform: uppercase;
 }
+
+#previewStatus {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 100px;
+  width: max-content;
+  max-width: 90vw;
+  background: var(--tipbg);
+  color: var(--ink);
+  box-shadow: 0 3px 20px var(--sh);
+  border: 1px solid var(--line);
+  padding: 10px 16px;
+  font-size: 13px;
+  border-radius: 18px;
+  z-index: 50;
+}

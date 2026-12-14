@@ -4,64 +4,104 @@ const FXID = { USD: 431, EUR: 451, RUB: 456 },
   iso = (d) => new Date(d * 864e5).toISOString().slice(0, 10);
 let fx = () => 1,
   fxUsed = false;
+// Serialize updates for one currency so the ticker and reports share downloads.
+const fxPending = new Map();
+async function rateHistory(c, lo, today) {
+  const pending = fxPending.get(c);
+  if (pending) {
+    const history = await pending;
+    if (history.lo <= lo && history.hi >= today) return history;
+    return rateHistory(c, lo, today);
+  }
+  const task = updateHistory(c, lo, today);
+  fxPending.set(c, task);
+  try {
+    return await task;
+  } finally {
+    fxPending.delete(c);
+  }
+}
+
+async function updateHistory(c, lo, today) {
+  const key = 'fx_' + c;
+  let ch;
+  try {
+    ch = JSON.parse(localStorage[key]);
+  } catch {}
+  if (
+    !Number.isInteger(ch?.lo) ||
+    !Number.isInteger(ch.hi) ||
+    ch.lo > ch.hi ||
+    !(ch.d?.[ch.lo] > 0 && ch.d[ch.hi] > 0)
+  )
+    ch = null;
+  if (ch && ch.lo <= lo && ch.hi >= today && ch.d[lo] > 0 && ch.d[today] > 0) return ch;
+
+  const d = ch?.d || {};
+  const chunks = [];
+  function addRange(start, end) {
+    for (let a = start; a <= end; a += 360) chunks.push([a, Math.min(a + 359, end)]);
+  }
+  if (!ch) addRange(lo, today);
+  else {
+    addRange(lo, ch.lo - 1);
+    addRange(ch.hi + 1, today);
+    if (lo >= ch.lo && lo <= ch.hi && !d[lo]) addRange(lo, lo);
+  }
+  async function download([a, b]) {
+    const r = await fetch(
+      `https://api.nbrb.by/exrates/rates/dynamics/${FXID[c]}?startdate=${iso(a)}&enddate=${iso(b)}`,
+    );
+    if (!r.ok) throw Error(r.status);
+    for (const x of await r.json()) {
+      const rate = x.Cur_OfficialRate / SC[c];
+      const day = dayOf(new Date(x.Date));
+      if (day >= a && day <= b && Number.isFinite(rate) && rate > 0) d[day] = rate;
+    }
+    if (!(d[a] > 0 && d[b] > 0)) throw Error('Missing exchange rates');
+  }
+  // Two batches per currency at a time, including on a cold start.
+  try {
+    for (let i = 0; i < chunks.length; i += 2) await Promise.all(chunks.slice(i, i + 2).map(download));
+    if (!(d[lo] > 0 && d[today] > 0)) throw Error('Missing exchange rates');
+  } catch (e) {
+    throw Error(
+      'Не удалось получить курсы НБ РБ для ' +
+        c +
+        ' (' +
+        e.message +
+        '). Проверьте интернет и попробуйте позже.',
+    );
+  }
+  const history = { d, lo: Math.min(ch?.lo ?? lo, lo), hi: Math.max(ch?.hi ?? today, today) };
+  // A full browser cache must not invalidate a successful response.
+  try {
+    localStorage[key] = JSON.stringify(history);
+  } catch {}
+  return history;
+}
+
 async function fxArr(need, minD) {
   const today = dayOf(new Date()),
     lo = minD,
     N = today + 62 - lo + 1,
     A = {},
     lastD = {};
-  for (const c of need) {
-    let ch;
-    try {
-      ch = JSON.parse(localStorage['fx_' + c]);
-    } catch (e) {
-      ch = null;
-    }
-    if (!ch?.d || !(ch.d[ch.lo] > 0) || !(ch.d[ch.hi] > 0)) ch = { d: {} };
-    const from = ch.lo && minD >= ch.lo ? Math.max(minD, ch.hi - 3) : minD;
-    try {
-      for (let a = from; a <= today; a += 360) {
-        const b = Math.min(a + 359, today),
-          r = await fetch(
-            `https://api.nbrb.by/exrates/rates/dynamics/${FXID[c]}?startdate=${iso(a)}&enddate=${iso(b)}`,
-          );
-        if (!r.ok) throw new Error(r.status);
-        (await r.json()).forEach((x) => {
-          const rate = x.Cur_OfficialRate / SC[c];
-          if (Number.isFinite(rate) && rate > 0) ch.d[dayOf(new Date(x.Date))] = rate;
-        });
+  await Promise.all(
+    need.map(async (c) => {
+      const { d, hi } = await rateHistory(c, lo, today);
+      const arr = new Float64Array(N);
+      let last = 0;
+      for (let i = 0; i < N; i++) {
+        const v = d[lo + i];
+        if (Number.isFinite(v) && v > 0) last = v;
+        if (!last) throw Error('Invalid exchange rates');
+        arr[i] = last;
       }
-      if (!(ch.d[minD] > 0 && ch.d[today] > 0)) throw Error('Missing exchange rates');
-      ch.lo = Math.min(ch.lo || minD, minD);
-      ch.hi = today;
-      localStorage['fx_' + c] = JSON.stringify(ch);
-    } catch (e) {
-      if (!Object.keys(ch.d).length || !(ch.lo <= minD && ch.hi >= today))
-        throw new Error(
-          'Не удалось получить курсы НБ РБ для ' +
-            c +
-            ' (' +
-            e.message +
-            '). Проверьте интернет и попробуйте позже.',
-        );
-    }
-    const keys = Object.keys(ch.d)
-        .map(Number)
-        .sort((x, y) => x - y),
-      arr = new Float64Array(N);
-    lastD[c] = keys[keys.length - 1] || 0;
-    let last = 0,
-      k = 0;
-    for (let i = 0; i < N; i++) {
-      while (k < keys.length && keys[k] <= lo + i) {
-        last = ch.d[keys[k]];
-        k++;
-      }
-      arr[i] = last;
-    }
-    if (arr.some((v) => !Number.isFinite(v) || v <= 0)) throw Error('Invalid exchange rates');
-    A[c] = arr;
-  }
+      A[c] = arr;
+      lastD[c] = hi;
+    }),
+  );
   return { A, lo, N, lastD };
 }
 async function getFx(R) {
@@ -150,7 +190,7 @@ async function wbCpi(cc) {
 const GEN = { USD: 'США', EUR: 'еврозоны', BYN: 'Беларуси', RUB: 'России' },
   CN = { USD: 'США', EUR: 'Еврозона', BYN: 'Беларусь', RUB: 'Россия' },
   WBC = { USD: 'USA', EUR: 'EMU', BYN: 'BLR', RUB: 'RUS' };
-async function loadCpi() {
+async function loadCpi(isCurrent = () => true) {
   const c0 = st.cur,
     KEY = 'cpi3_' + c0;
   let c;
@@ -175,9 +215,12 @@ async function loadCpi() {
     }
     if (n) {
       c = { t: Date.now(), ...n };
-      localStorage[KEY] = JSON.stringify(c);
+      try {
+        localStorage[KEY] = JSON.stringify(c);
+      } catch {}
     }
   }
+  if (!isCurrent()) return;
   if (c && c.pts) c.pts = c.pts.filter((p) => Number.isFinite(p[1]) && p[1] > 0);
   if (c && c.pts && c.pts.length > 1) {
     const monthly = /помесячно/.test(c.src),
