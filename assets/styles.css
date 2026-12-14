@@ -1289,8 +1289,7 @@ svg {
   }
 }
 
-.earnings,
-.live-grid {
+#live-clock {
   font-variant-numeric: tabular-nums;
 }
 .earnings {
@@ -1346,16 +1345,6 @@ svg {
   }
 }
 
-#main td,
-#main .s,
-#main small,
-#main .dr,
-#main .tkc,
-.hs b,
-.v,
-svg[data-income] text {
-  font-variant-numeric: tabular-nums;
-}
 .live-grid .card {
   display: flex;
   flex-direction: column;
