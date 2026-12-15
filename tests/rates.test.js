@@ -77,3 +77,27 @@ test('При переполнении хранилища загруженные 
   const h = await ctx.rateHistory('RUB', today, today);
   assert.equal(h.d[today], today / 10000 / 100);
 });
+
+test('Задержка CPI не переносит инфляцию между валютами, новый ответ применяется явно', async () => {
+  const { ctx } = setup({
+    cpi3_BYN: JSON.stringify({ t: Date.now(), pts: [[24000, 1], [24012, 1.1]], src: 'BYN' }),
+  });
+  ctx.st.i = 3;
+  ctx.st.cur = 'BYN';
+  await ctx.loadCpi();
+  let release;
+  ctx.fetch = () => new Promise((resolve) => { release = resolve; });
+  ctx.st.cur = 'EUR';
+  const pending = ctx.loadCpi();
+  const sourceName = () => vm.runInContext('cpiSrc', ctx);
+  assert.equal(sourceName(), 'ручная ставка 3%');
+  ctx.st.cur = 'BYN';
+  await ctx.loadCpi();
+  release({ ok: true, json: async () => [{}, [{ date: '2025', value: 2 }]] });
+  const fresh = await pending;
+  assert.match(fresh.src, /Еврозона/);
+  assert.equal(sourceName(), 'BYN');
+  ctx.st.cur = 'EUR';
+  await ctx.loadCpi();
+  assert.equal(sourceName(), fresh.src);
+});

@@ -190,13 +190,14 @@ async function wbCpi(cc) {
 const GEN = { USD: 'США', EUR: 'еврозоны', BYN: 'Беларуси', RUB: 'России' },
   CN = { USD: 'США', EUR: 'Еврозона', BYN: 'Беларусь', RUB: 'Россия' },
   WBC = { USD: 'USA', EUR: 'EMU', BYN: 'BLR', RUB: 'RUS' };
-async function loadCpi(isCurrent = () => true) {
+async function loadCpi() {
   const c0 = st.cur,
     KEY = 'cpi3_' + c0;
   let c;
   try {
     c = JSON.parse(localStorage[KEY]);
   } catch (e) {}
+  applyCpi(c);
   if (!c || Date.now() - c.t > 6048e5) {
     let n = null;
     if (c0 == 'USD') {
@@ -218,9 +219,11 @@ async function loadCpi(isCurrent = () => true) {
       try {
         localStorage[KEY] = JSON.stringify(c);
       } catch {}
+      return c;
     }
   }
-  if (!isCurrent()) return;
+}
+function applyCpi(c) {
   if (c && c.pts) c.pts = c.pts.filter((p) => Number.isFinite(p[1]) && p[1] > 0);
   if (c && c.pts && c.pts.length > 1) {
     const monthly = /помесячно/.test(c.src),
