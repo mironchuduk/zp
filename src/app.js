@@ -132,9 +132,11 @@ async function refreshReport(rows, keepView = false) {
   if (keepView && R.length) clearInterval(liveTimer);
   else draw();
   if (!R.length) return;
+  // Start with this currency's cached CPI or manual rate. Only FX blocks the report.
+  const inflation = loadCpi().catch(() => null);
   let convert;
   try {
-    [convert] = await Promise.all([getFx(R), loadCpi(() => version === reportVersion).catch(() => {})]);
+    convert = await getFx(R);
   } catch {
     if (version !== reportVersion) return;
     reportMessage = 'Курсы недоступны. Выберите другую валюту или повторите загрузку.';
@@ -148,6 +150,31 @@ async function refreshReport(rows, keepView = false) {
   updTime = loadedAt.toLocaleTimeString(LOC(), { hour: '2-digit', minute: '2-digit' });
   setUpd();
   draw();
+  const readyAt = performance.now() + (keepView ? currencyDuration : 0);
+  inflation.then((fresh) => {
+    if (!fresh || version !== reportVersion) return;
+    // Avoid replacing animated nodes in the middle of a currency transition.
+    setTimeout(() => {
+      if (version !== reportVersion || !D) return;
+      applyCpi(fresh);
+      calc();
+      setUpd();
+      refreshInflationBlocks();
+    }, Math.max(0, readyAt - performance.now()));
+  });
+}
+function refreshInflationBlocks() {
+  if (view === 'years') return draw();
+  const blocks = { home: ['growth'], career: ['infl'], market: ['cpi', 'src'] }[view];
+  if (!blocks) return;
+  const template = document.createElement('template');
+  template.innerHTML = T({ home, career, market }[view]());
+  for (const id of blocks) {
+    const selector = '.blk[data-b="' + id + '"]';
+    const next = template.content.querySelector(selector);
+    if (next) $('#main').querySelector(selector)?.replaceWith(next);
+  }
+  cardOrder();
 }
 async function startWith(j, cached) {
   const reuse =
