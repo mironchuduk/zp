@@ -25,7 +25,7 @@ function nice(v) {
     f = v / 4 / e;
   return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * e;
 }
-function incomeParts(m, vis) {
+function incomeParts(m, vis, showBonuses = true) {
   const parts = [];
   for (const { k, name } of D.C) {
     if (!vis[k]) continue;
@@ -35,7 +35,7 @@ function incomeParts(m, vis) {
     };
     add(m.s[k] - m.jobs[k], 'Зарплата');
     add(m.jobs[k], 'Подработка');
-    add(m.p[k], 'Премия', true);
+    if (showBonuses) add(m.p[k], 'Премия', true);
   }
   return parts;
 }
@@ -55,12 +55,12 @@ function barPath([left, right, top, bottom, radius]) {
     : `V${top} H${right}`;
   return `M${left} ${bottom} ${edge} V${bottom} Z`;
 }
-function chart(ms, vis, main) {
+function chart(ms, vis, main, showBonuses = true) {
   const W = CW(),
     H = main ? 250 : 200,
     pb = 22,
     pt = 10,
-    tot = (m) => m.s.reduce((a, v, k) => a + (vis[k] ? v + m.p[k] : 0), 0),
+    tot = (m) => m.s.reduce((a, v, k) => a + (vis[k] ? v + (showBonuses ? m.p[k] : 0) : 0), 0),
     sc = niceScale(Math.max(1, ...ms.map(tot)) * (ms.length <= 14 ? 1.12 : 1.02)),
     mx = sc.step * sc.n,
     pl = Math.max(42, n0(mx).length * 7.4 + 14),
@@ -75,7 +75,7 @@ function chart(ms, vis, main) {
   g += '</g>';
   ms.forEach((m, j) => {
     const x = pl + j * bw;
-    const parts = incomeParts(m, vis);
+    const parts = incomeParts(m, vis, showBonuses);
     const left = x + (bw - bwid) / 2,
       right = left + bwid;
     let a = 0;
@@ -234,14 +234,16 @@ function growthBlock() {
  <div class="grid" data-g="growth" style="margin:12px 0">${card('%', 'Реальный рост, 12 мес.', pc(l.r), 'номинально ' + pc(l.g), gc(l.r))}${card('↗', 'Среднегодовой рост', pc(D.cagrR), 'номинально ' + pc(D.cagr), gc(D.cagrR))}${ytd ? card('△', `${cy} к ${cy - 1}, тот же период`, pc(ytd.rg), sg(ytd.d) + ' · номинально ' + pc(ytd.g), gc(ytd.rg)) : ''}</div>
  ${R2.length ? `<div style="overflow-x:auto"><table><tr><th>Период</th><th>Доход</th><th>Сравнение с</th><th>Доход</th><th>Изменение</th><th>Изменение, %</th><th>С учётом инфляции</th></tr>${R2.map((x) => `<tr><td><b>${x.lab}</b></td><td>${$$(x.c)}</td><td>${x.pl}</td><td>${$$(x.p)}</td><td class="${gc(x.d)}">${sg(x.d)}</td><td class="${gc(x.g)}">${pc(x.g)}</td><td class="${gc(x.rg)}">${pc(x.rg)} <span class="s">(${sg(x.dr)})</span></td></tr>`).join('')}</table></div>` : '<div class="s">Для сравнения нужен хотя бы год данных.</div>'}</div>`;
 }
-function incomeLegend(ms) {
+function incomeLegend(ms, showBonuses) {
   if (!ms.length) return '';
   const period = mname(ms[0]) + (ms.length > 1 ? ' — ' + mname(ms[ms.length - 1]) : '');
   const items = [];
   for (const { k, name } of D.C) {
-    const total = ms.reduce((sum, m) => sum + m.s[k] + m.p[k], 0);
-    if (!total) continue;
-    const bonus = ms.reduce((sum, m) => sum + m.p[k], 0);
+    const base = ms.reduce((sum, m) => sum + m.s[k], 0);
+    const premiums = ms.reduce((sum, m) => sum + m.p[k], 0);
+    if (!base && !premiums) continue;
+    const bonus = showBonuses ? premiums : 0;
+    const total = base + bonus;
     const hint = esc(period + '\nИтого: ' + $$(total) + (bonus ? '\nв т.ч. премии ' + $$(bonus) : ''));
     items.push(
       `<button type="button" class="income-key" data-k="${k}" aria-pressed="${!hide.has(k)}" data-ni="${hint}" aria-description="${hint}"><i class="dot" style="background:${COL[k % COL.length]}"></i>${name}</button>`,
@@ -254,7 +256,7 @@ function incomeLegend(ms) {
   if (bonuses) {
     const hint = esc(period + '\nПремии: ' + $$(bonuses));
     items.push(
-      `<button type="button" class="income-key" data-ni="${hint}" aria-description="${hint}"><i class="dot" style="background:#aaa;opacity:.5"></i>премии (светлее)</button>`,
+      `<button type="button" class="income-key" data-k="bonus" aria-pressed="${showBonuses}" data-ni="${hint}" aria-description="${hint}"><i class="dot" style="background:#aaa;opacity:.5"></i>премии (светлее)</button>`,
     );
   }
   return items.join('');
@@ -266,6 +268,9 @@ function home() {
     yrs = D.ys.map((s) => s.y),
     ms = range(),
     m = sel != null ? D.M[sel] : null,
+    showBonuses = !hide.has('bonus'),
+    visible = D.C.map((c) => !hide.has(c.k)),
+    details = m ? incomeParts(m, visible, showBonuses) : [],
     dv = (x) => (x == null ? null : x / dd);
   const o = [
     ['now', 'Сейчас'],
@@ -316,21 +321,19 @@ function home() {
   while (rb < Mx.length - 1 && Mx[rb + 1].tot >= th) rb++;
   const html = `<h2>Обзор</h2>${B('hero', `<div class="hero"><div class="seg">${o}${now ? '<span class="s" style="margin-left:10px">без премий</span>' : ''}</div><div class="hr">${hs('в час', n2(S.hr) + '\u00a0' + sym(), now ? '12 мес.: ' + n2(l.hr) : 'сейчас: ' + n2(D.rateNow))}${hs('в день', $$(dv(S.am)), now ? '12 мес.: ' + $$(dv(l.am)) : 'сейчас: ' + $$(dv(D.salNow)))}${hs('в месяц', $$(S.am), now ? '12 мес.: ' + $$(l.am) : 'сейчас: ' + $$(D.salNow))}${hs('в год', $$(S.ay), now ? '12 мес.: ' + $$(l.ay) : 'сейчас: ' + $$(D.salNow * 12))}</div></div>`)}${B('kpi', `<div class="grid" data-g="kpi">${card('⌛', 'Общий стаж', expStr(A.mo), 'с ' + mname(D.M[0]))}${card('∑', 'Всего', $$(A.t), 'за ' + fm(A.mo) + ' мес. работы')}${card(sym(), 'Сейчас', $$(D.salNow), 'в месяц, ставка ' + n2(D.rateNow) + ' ' + sym() + '/ч')}${card('★', 'Самый долгий стаж', D.longest.name, fm(D.longest.mo) + ' мес.')}${card('◎', 'Принесла больше всего', bestC.name, $$(bestC.t) + ' · ' + pct(bestC.share))}${card('↑', 'Максимальная зарплата', mxs ? $$(mxs.v) : '—', mxs ? mxs.c + ', ' + mname(mxs.m) : 'пока нет полного месяца')}${card('▲', 'Рекорд месяца', $$(D.rec.tot), ra == rb ? mname(D.rec) : mname(D.M[ra]) + ' — ' + mname(D.M[rb]) + ' · ' + (rb - ra + 1) + ' мес. подряд')}${card('◆', 'Лучший год', String(bestY.y), $$(bestY.t))}</div>`)}${B(
     'month',
-    `<div class="card big"><div class="cap">Доход по месяцам</div><div class="leg" style="margin:8px 0">${incomeLegend(ms)}</div>${chart(
+    `<div class="card big"><div class="cap">Доход по месяцам</div><div class="leg" style="margin:8px 0">${incomeLegend(ms, showBonuses)}</div>${chart(
       ms,
-      D.C.map((_, k) => !hide.has(k)),
+      visible,
       true,
+      showBonuses,
     )}
  ${
    m
-     ? `<div class="s" id="det"><b>${mname(m)}:</b> ${incomeParts(
-         m,
-         D.C.map((c) => !hide.has(c.k)),
-       )
+     ? `<div class="s" id="det"><b>${mname(m)}:</b> ${details
          .map((p) => p.name + ' · ' + p.label + ' ' + $$(p.value))
          .join(
            ' · ',
-         )} → <b>${$$(m.s.reduce((sum, v, k) => (hide.has(k) ? sum : sum + v + m.p[k]), 0))}</b></div>`
+         )} → <b>${$$(details.reduce((sum, part) => sum + part.value, 0))}</b></div>`
      : ''
  }</div>`,
   )}${B('growth', growthBlock())}${B('dist', dist(ms))}${B('prem', premBlock(ms))}${B('fx', fxBlock(ms))}`;
