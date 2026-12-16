@@ -929,7 +929,7 @@ function rateChart(c, d1, d2, col) {
   let g = '';
   for (let t = 0; t <= 3; t++) {
     const v = mn + ((mx - mn) * t) / 3;
-    g += `<line x1="${pl}" x2="${W}" y1="${y(v)}" y2="${y(v)}" style="stroke:var(--line)"/><text x="${pl - 6}" y="${y(v) + 4}" text-anchor="end">${f(v)}</text>`;
+    g += `<line x1="${pl}" x2="${W}" y1="${y(v)}" y2="${y(v)}" style="stroke:var(--line)"/><text class="rate-tick" x="${pl - 6}" y="${y(v) + 4}" text-anchor="end">${f(v)}</text>`;
   }
   const ticks = Math.min(3, d2 - d1);
   for (let t = 0; t <= ticks; t++) {
