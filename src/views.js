@@ -968,7 +968,7 @@ function fxLineBlock() {
     .join('');
   return `<div class="card big"><div class="cap">Динамика курса: сколько стоит 1 доллар${ni('Официальные курсы НБ РБ: сколько единиц валюты стоит 1 доллар. Период выбирается кнопками.')}</div><div class="seg" style="margin:12px 0">${seg}</div>
   <div class="rate-tools"><span class="s rate-period">${dstr(rateSelection?.d1 ?? d1)} — ${dstr(rateSelection?.d2 ?? d2)}</span>
-    <button data-rp="${rp}" aria-label="Сбросить выделение" title="Сбросить выделение" ${rateSelection ? '' : 'disabled'}>↺</button>
+    <button data-rp="${rp}" aria-label="Сбросить выделение" aria-keyshortcuts="Escape" title="Сбросить выделение (Esc)" ${rateSelection ? '' : 'disabled'}>↺</button>
   </div>
   <div class="s rate-help">Проведите по графику, чтобы выбрать период</div><div class="rcs">${cs}</div></div>`;
 }

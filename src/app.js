@@ -809,7 +809,9 @@ function finishRateDrag(e) {
 document.addEventListener('pointerup', finishRateDrag);
 document.addEventListener('pointercancel', finishRateDrag);
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') finishRateDrag(e);
+  if (e.key !== 'Escape' || e.repeat || e.defaultPrevented || view !== 'market') return;
+  if (rateDrag) finishRateDrag(e);
+  else if (rateSelection) $('.rate-tools button')?.click();
 });
 if (typeof window !== 'undefined') addEventListener('blur', finishRateDrag);
 function showTip(el, cx, cy, touch) {
