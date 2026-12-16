@@ -866,9 +866,11 @@ document.addEventListener('dragover', (e) => {
   }
 });
 if (typeof window != 'undefined') {
-  let rt;
-  /** Откладывает перерисовку до окончания серии изменений размера окна. */
+  let rt, layoutWidth = window.innerWidth;
+  /** Панели мобильного браузера меняют высоту окна. Замена SVG в этот момент прерывает выделение. */
   addEventListener('resize', () => {
+    if (window.innerWidth === layoutWidth) return;
+    layoutWidth = window.innerWidth;
     clearTimeout(rt);
     /** Пересчитывает размеры графиков после паузы, если отчёт уже загружен. */
     rt = setTimeout(() => {
