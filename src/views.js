@@ -166,7 +166,7 @@ function fxBlock(ms) {
   const p = e.cons ? e.eff / e.cons : null,
     sg = (x) => (x > 0 ? '+' : '') + $$(x);
   return `<div class="card big"><div class="cap">Влияние курсов валют, ${plab()}${ni('Эффект = доход по реальным курсам минус тот же доход по курсам на начало периода. Плюс: курс помог, минус: отнял.')}</div><div class="grid" data-g="fx" style="margin:10px 0">${card(sym(), 'Доход фактически', $$(e.act), 'по курсам НБ РБ на каждую дату')}${card('=', 'При курсах на начало периода', $$(e.cons), 'если бы курсы не менялись')}${card('±', 'Эффект курсов', sg(e.eff), p == null ? '' : pc(p) + ' к доходу', gc(e.eff))}</div>
- ${e.by.map((x) => `<div class="dr" style="grid-template-columns:90px 1fr 150px"><div><b>${x.c}</b></div><div class="s">1 $ = ${n2(1 / x.r0)} ${x.c} → ${n2(1 / x.r1)} ${x.c}: ${x.c} ${x.r1 >= x.r0 ? 'укрепился' : 'ослаб'} на ${pct(Math.abs(x.r1 / x.r0 - 1))}</div><div class="r"><b class="${gc(x.eff)}">${sg(x.eff)}</b></div></div>`).join('')}</div>`;
+ ${e.by.map((x) => `<div class="dr" style="grid-template-columns:90px 1fr 150px"><div><b>${x.c}</b></div><div class="s">1 ${st.cur} = ${rateFormat(1 / x.r0)} ${x.c} → ${rateFormat(1 / x.r1)} ${x.c}: ${x.c} ${x.r1 >= x.r0 ? 'укрепился' : 'ослаб'} на ${pct(Math.abs(x.r1 / x.r0 - 1))}</div><div class="r"><b class="${gc(x.eff)}">${sg(x.eff)}</b></div></div>`).join('')}</div>`;
 }
 function premBlock(ms) {
   const J = ms.reduce((a, m) => a + m.jobs.reduce((x, y) => x + y, 0), 0),
@@ -850,24 +850,24 @@ async function loadMarket() {
   MK = { ...(await fxArr(['USD', 'EUR', 'RUB'], minD)), t: Date.now() };
 }
 const bnk = (c, d) => (c == 'BYN' ? 1 : MK.A[c][Math.min(Math.max(d - MK.lo, 0), MK.N - 1)]),
-  unitsUsd = (c, d) => bnk('USD', d) / bnk(c, d);
+  marketRate = (c, d) => crossRate(bnk, st.cur, c, d);
 function fxAvgBlock() {
   const today = dayOf(new Date()),
-    CS = ['BYN', 'EUR', 'RUB'],
+    CS = quoteCurrencies(),
     cy = new Date().getFullYear(),
     fy = Math.floor(D.first / 12),
     avg = (c, a, b) => {
       let s = 0,
         n = 0;
       for (let d = Math.max(a, MK.lo); d <= Math.min(b, today); d++) {
-        s += unitsUsd(c, d);
+        s += marketRate(c, d);
         n++;
       }
       return n ? s / n : null;
     },
     yr = (y, c) => avg(c, dayOf(new Date(y, 0, 1)), dayOf(new Date(y, 11, 31))),
     rows = [
-      ['Сегодня', CS.map((c) => unitsUsd(c, today)), null],
+      ['Сегодня', CS.map((c) => marketRate(c, today)), null],
       ['Вся карьера, среднее', CS.map((c) => avg(c, MK.lo, today)), null],
     ];
   for (let y = cy; y >= fy; y--)
@@ -876,8 +876,8 @@ function fxAvgBlock() {
       CS.map((c) => yr(y, c)),
       CS.map((c) => yr(y - 1, c)),
     ]);
-  return `<div class="card big"><div class="cap">Курсы валют: сколько стоит 1 доллар${ni('Официальные курсы НБ РБ. Для года среднее по дням года, процент: изменение к предыдущему году. Рост числа значит, что доллар подорожал.')}</div>
- <table><tr><th>Период</th>${CS.map((c) => `<th>1 $ = ${c}</th>`).join('')}</tr>${rows.map(([n, v, p]) => `<tr><td><b>${n}</b></td>${v.map((x, i) => `<td>${n2(x)}${p && p[i] ? ` <span class="s">${pc(x / p[i] - 1)}</span>` : ''}</td>`).join('')}</tr>`).join('')}</table></div>`;
+  return `<div class="card big"><div class="cap">Курсы валют: сколько стоит 1 ${st.cur}${ni('Официальные курсы НБ РБ. Для года среднее по дням года, процент: изменение к предыдущему году. Рост означает укрепление выбранной валюты.')}</div>
+ <table><tr><th>Период</th>${CS.map((c) => `<th>1 ${st.cur} = ${c}</th>`).join('')}</tr>${rows.map(([n, v, p]) => `<tr><td><b>${n}</b></td>${v.map((x, i) => `<td>${x == null ? '—' : rateFormat(x)}${p && p[i] ? ` <span class="s">${pc(x / p[i] - 1)}</span>` : ''}</td>`).join('')}</tr>`).join('')}</table></div>`;
 }
 function rpRange() {
   const today = dayOf(new Date()),
@@ -901,11 +901,11 @@ function rpRange() {
   return { d1, d2, ys };
 }
 function rateSummary(c, start, end) {
-  const a = unitsUsd(c, start), b = unitsUsd(c, end);
+  const a = marketRate(c, start), b = marketRate(c, end);
   return `${rateFormat(a)} → ${rateFormat(b)} <span class="s">${pc(b / a - 1)}</span>`;
 }
 function rateFormat(v) {
-  return (v < 10 ? v.toFixed(3) : v < 100 ? v.toFixed(2) : v.toFixed(1)).replace('.', DS());
+  return (v < 0.1 ? v.toFixed(4) : v < 10 ? v.toFixed(3) : v < 100 ? v.toFixed(2) : v.toFixed(1)).replace('.', DS());
 }
 function rateChart(c, d1, d2, col) {
   const W = Math.max(300, Math.min(560, CW())),
@@ -916,8 +916,8 @@ function rateChart(c, d1, d2, col) {
     n = Math.max(2, d2 - d1),
     sp = Math.max(1, Math.floor(n / 180)),
     P = [];
-  for (let d = d1; d <= d2; d += sp) P.push([d, unitsUsd(c, d)]);
-  if (P[P.length - 1][0] != d2) P.push([d2, unitsUsd(c, d2)]);
+  for (let d = d1; d <= d2; d += sp) P.push([d, marketRate(c, d)]);
+  if (P[P.length - 1][0] != d2) P.push([d2, marketRate(c, d2)]);
   let mn = Math.min(...P.map((p) => p[1])),
     mx = Math.max(...P.map((p) => p[1]));
   const pad = (mx - mn || mx * 0.02) * 0.12;
@@ -940,7 +940,7 @@ function rateChart(c, d1, d2, col) {
   g += `<polyline fill="none" stroke="${col}" stroke-width="2.2" stroke-linejoin="round" points="${P.map((p) => x(p[0]) + ',' + y(p[1])).join(' ')}"/>`;
   const bw = (W - pl - 8) / P.length;
   P.forEach((p) => {
-    g += `<rect data-m="1" data-hy="${y(p[1])}" data-hc="${col}" data-tip="${qt(`<b>${dstr(p[0])}</b><br>1 $ = ${f(p[1])} ${c}`)}" x="${x(p[0]) - bw / 2}" y="0" width="${bw}" height="${H - pb}" fill="transparent"/>`;
+    g += `<rect data-m="1" data-hy="${y(p[1])}" data-hc="${col}" data-tip="${qt(`<b>${dstr(p[0])}</b><br>1 ${st.cur} = ${f(p[1])} ${c}`)}" x="${x(p[0]) - bw / 2}" y="0" width="${bw}" height="${H - pb}" fill="transparent"/>`;
   });
   return `<svg class="rate-chart" viewBox="0 0 ${W} ${H}" width="100%">${g}<svg overflow="visible" x="${pl}" y="${pt}" width="${W - pl - 8}" height="${H - pt - pb}" pointer-events="none"><rect class="rate-area" width="100%" height="100%" fill="none"/><g class="rate-overlay" visibility="hidden">
     <rect class="rate-brush" width="0" height="100%"/>
@@ -955,18 +955,15 @@ function fxLineBlock() {
     seg = [['all', 'Вся карьера'], ['12', '12 месяцев'], ...ys.map((y) => [String(y), String(y)])]
       .map(([k, t]) => `<button class="${k == rp ? 'on' : ''}" data-rp="${k}">${t}</button>`)
       .join('');
-  const cs = [
-    ['BYN', COL[0]],
-    ['EUR', COL[1]],
-    ['RUB', COL[2]],
-  ]
-    .map(([c, col]) => {
+  const cs = quoteCurrencies()
+    .map((c, i) => {
+      const col = COL[i];
       const value = rateSelection ? rateSummary(c, rateSelection.d1, rateSelection.d2)
-        : `${rateFormat(unitsUsd(c, d2))} <span class="s">${pc(unitsUsd(c, d2) / unitsUsd(c, d1) - 1)}</span>`;
-      return `<div><div class="cap"><i class="dot" style="background:${col}"></i>1 $ = ${c}</div><div class="v rate-value" data-rate="${c}">${value}</div>${rateChart(c, d1, d2, col)}</div>`;
+        : `${rateFormat(marketRate(c, d2))} <span class="s">${pc(marketRate(c, d2) / marketRate(c, d1) - 1)}</span>`;
+      return `<div><div class="cap"><i class="dot" style="background:${col}"></i>1 ${st.cur} = ${c}</div><div class="v rate-value" data-rate="${c}">${value}</div>${rateChart(c, d1, d2, col)}</div>`;
     })
     .join('');
-  return `<div class="card big"><div class="cap">Динамика курса: сколько стоит 1 доллар${ni('Официальные курсы НБ РБ: сколько единиц валюты стоит 1 доллар. Период выбирается кнопками.')}</div><div class="seg" style="margin:12px 0">${seg}</div>
+  return `<div class="card big"><div class="cap">Динамика курса: сколько стоит 1 ${st.cur}${ni('Курсы НБ РБ за единицу выбранной валюты. Выберите период кнопкой или выделите его на графике.')}</div><div class="seg" style="margin:12px 0">${seg}</div>
   <div class="rate-tools"><span class="s rate-period">${dstr(rateSelection?.d1 ?? d1)} — ${dstr(rateSelection?.d2 ?? d2)}</span>
     <button data-rp="${rp}" aria-label="Сбросить выделение" aria-keyshortcuts="Escape" title="Сбросить выделение (Esc)" ${rateSelection ? '' : 'disabled'}>↺</button>
   </div>
@@ -975,7 +972,7 @@ function fxLineBlock() {
 function fxChgBlock() {
   const { d1, d2 } = rateSelection || rpRange(),
     CS = ['USD', 'EUR', 'BYN', 'RUB'],
-    v = (a, b, d) => bnk(a, d) / bnk(b, d);
+    v = (a, b, d) => crossRate(bnk, a, b, d);
   return `<div class="card big"><div class="cap">Как менялись курсы, ${dstr(d1)} — ${dstr(d2)}${ni('Как изменилась стоимость валюты в строке, если измерять её в валюте столбца. Например, строка EUR, столбец USD: +5% значит, что евро подорожал к доллару на 5%.')}</div>
  <table><tr><th>Валюта</th>${CS.map((c) => `<th>к ${c}</th>`).join('')}</tr>${CS.map(
    (a) =>

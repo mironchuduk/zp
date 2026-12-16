@@ -42,8 +42,8 @@ const EN0 = [
       'Annual inflation based on the average price index for the year. “Estimate” means official data is not yet available and the rate of the latest known year is carried forward. Cumulative is counted from the start of your career.',
     ],
     [
-      'Официальные курсы НБ РБ. Для года среднее по дням года, процент: изменение к предыдущему году. Рост числа значит, что доллар подорожал.',
-      'Official NBRB rates. For a year: the daily average; percentage: change vs the previous year. A higher number means the dollar got more expensive.',
+      'Официальные курсы НБ РБ. Для года среднее по дням года, процент: изменение к предыдущему году. Рост означает укрепление выбранной валюты.',
+      'Official NBRB rates. For a year: the daily average; percentage: change vs the previous year. An increase means the selected currency strengthened.',
     ],
     [
       'Розовая линия: сколько стоила бы прежняя зарплата в нынешних ценах. Если фиолетовая выше, вы обогнали инфляцию.',
@@ -87,7 +87,7 @@ const EN0 = [
     ['Для сравнения нужен хотя бы год данных.', 'At least a year of data is needed for comparison.'],
     ['Проверьте интернет и попробуйте позже.', 'Check your connection and try again later.'],
     ['Проверьте публикацию листа и ссылку в', 'Check that the sheet is published and the link in'],
-    ['Курсы валют: сколько стоит 1 доллар', 'Exchange rates: what 1 dollar costs'],
+    ['Курсы валют: сколько стоит 1', 'Exchange rates: value of 1'],
     ['Не удалось получить курсы НБ РБ для', 'Could not get NBRB rates for'],
     ['Откройте ссылку на таблицу напрямую', 'Open the sheet link directly'],
     ['для расчётов не нужны: все суммы в', 'not needed for calculations: all amounts in'],
@@ -313,10 +313,10 @@ const EN0 = [
       '“Average annual growth” is the single yearly percentage that would give the same total over the same years (compound growth).',
     ],
     ['Среднегодовой рост', 'Average annual growth'],
-    ['Динамика курса: сколько стоит 1 доллар', 'Rate dynamics: what 1 dollar costs'],
+    ['Динамика курса: сколько стоит 1', 'Rate dynamics: value of 1'],
     [
-      'Официальные курсы НБ РБ: сколько единиц валюты стоит 1 доллар. Период выбирается кнопками.',
-      'Official NBRB rates: how many units of the currency 1 dollar costs. Choose the period with the buttons.',
+      'Курсы НБ РБ за единицу выбранной валюты. Выберите период кнопкой или выделите его на графике.',
+      'NBRB rates per unit of the selected currency. Choose a preset or drag across a chart to select a period.',
     ],
     ['Вход', 'Sign in'],
     ['Регистрация', 'Sign up'],

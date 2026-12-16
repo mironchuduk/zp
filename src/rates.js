@@ -104,6 +104,12 @@ async function fxArr(need, minD) {
   );
   return { A, lo, N, lastD };
 }
+function quoteCurrencies() {
+  return ['BYN', 'USD', 'EUR', 'RUB'].filter((c) => c !== st.cur);
+}
+function crossRate(byn, base, quote, day) {
+  return byn(base, day) / byn(quote, day);
+}
 async function getFx(R) {
   const used = new Set(R.map((r) => r.cur)),
     T0 = st.cur;
