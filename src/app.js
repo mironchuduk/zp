@@ -774,7 +774,11 @@ function renderView() {
   }
   if (view == 'home' && TK === null && !TKbusy) startTicker();
   $('#main').innerHTML = T({ home, cos, years, career, market }[view]());
-  if (view === 'market' && rateSelection && MK) paintRateSelection(rpRange(), rateSelection);
+  if (view === 'market') {
+    for (const chart of document.querySelectorAll('.rate-chart'))
+      chart.addEventListener('touchmove', keepRateDrag, { passive: false });
+    if (rateSelection && MK) paintRateSelection(rpRange(), rateSelection);
+  }
   const p = $('#per');
   if (p) {
     p.value = per;
@@ -856,7 +860,7 @@ document.addEventListener('pointerdown', (e) => {
   const { left, width } = chart.querySelector('.rate-area').getBoundingClientRect();
   const edge = e.target.closest('[data-edge]');
   if (!width || (!edge && e.clientX < left) || d1 >= d2) return;
-  rateDrag = { chart, id: e.pointerId, x: e.clientX, left, width, d1, d2 };
+  rateDrag = { chart, id: e.pointerId, x: e.clientX, y: e.clientY, left, width, d1, d2 };
   rateDrag.anchor = edge && rateSelection
     ? rateSelection[edge.dataset.edge === 'd1' ? 'd2' : 'd1']
     : rateDay(rateDrag, e.clientX);
@@ -866,7 +870,14 @@ document.addEventListener('pointermove', (e) => {
   const drag = rateDrag;
   if (!drag || drag.id !== e.pointerId || !drag.chart.isConnected) return;
   if (!drag.active) {
-    if (Math.abs(e.clientX - drag.x) < 5) return;
+    const dx = Math.abs(e.clientX - drag.x);
+    const dy = Math.abs(e.clientY - drag.y);
+    // Вертикальный жест с небольшим смещением вбок оставляем прокрутке.
+    if (e.pointerType === 'touch' && dy >= 5 && dy > dx) {
+      rateDrag = null;
+      return;
+    }
+    if (dx < 5) return;
     drag.chart.setPointerCapture(e.pointerId);
     drag.active = true;
     rateDragged = true;
@@ -874,20 +885,26 @@ document.addEventListener('pointermove', (e) => {
   }
   const range = draggedRange(drag, e.clientX);
   const { d1: a, d2: b } = range;
+  drag.preview = range;
   paintRateSelection(drag, range);
   $('.rate-period').textContent = dstr(a) + ' — ' + dstr(b);
   document.querySelectorAll('[data-rate]').forEach((el) => {
     el.innerHTML = rateSummary(el.dataset.rate, a, b);
   });
 });
-/** Фиксирует непустой диапазон только при отпускании указателя. Отмена восстанавливает предыдущий выбор. */
+/** После начала выделения движение пальца по вертикали не должно прокручивать страницу. */
+function keepRateDrag(e) {
+  if (rateDrag?.active && e.touches.length === 1 && e.cancelable) e.preventDefault();
+}
+
+/** При перехвате касания браузером сохраняет показанные даты. Escape по-прежнему отменяет жест. */
 function finishRateDrag(e) {
   const drag = rateDrag;
   if (!drag || (e.pointerId != null && e.pointerId !== drag.id)) return;
   rateDrag = null;
   if (!drag.active || !drag.chart.isConnected) return;
-  if (e.type === 'pointerup') {
-    const range = draggedRange(drag, e.clientX);
+  if (e.type === 'pointerup' || (e.type === 'pointercancel' && e.pointerType === 'touch')) {
+    const range = e.type === 'pointerup' ? draggedRange(drag, e.clientX) : drag.preview;
     if (range.d1 !== range.d2) rateSelection = range;
   }
   draw();
