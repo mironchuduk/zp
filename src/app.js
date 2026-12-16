@@ -615,11 +615,7 @@ function tickerHtml() {
   const b = st.cur,
     d = TK.today,
     pv = d - 7,
-    f = (v) =>
-      (v < 0.1 ? v.toFixed(4) : v < 10 ? v.toFixed(3) : v < 100 ? v.toFixed(2) : v.toFixed(1)).replace(
-        '.',
-        DS(),
-      );
+    f = rateFormat;
   return `<span class="tk"><span>1 ${b} =</span>${['USD', 'EUR', 'BYN', 'RUB']
     .filter((c) => c != b)
     .map((c) => {

@@ -101,3 +101,20 @@ test('Задержка CPI не переносит инфляцию между �
   await ctx.loadCpi();
   assert.equal(sourceName(), fresh.src);
 });
+
+test('Курсы за единицу выбранной валюты используют обе котировки на одну дату', () => {
+  const { ctx } = setup();
+  const rates = { USD: [3, 3.2], EUR: [3.6, 4], BYN: [1, 1], RUB: [0.03, 0.04] };
+  const byn = (c, d) => rates[c][d];
+  for (const base of Object.keys(rates)) {
+    ctx.st.cur = base;
+    const quotes = new Set(ctx.quoteCurrencies());
+    assert.deepEqual(quotes, new Set(Object.keys(rates).filter((c) => c !== base)));
+    for (const quote of quotes) {
+      for (const day of [0, 1]) {
+        const result = ctx.crossRate(byn, base, quote, day);
+        assert.ok(Math.abs(result * rates[quote][day] - rates[base][day]) < 1e-10);
+      }
+    }
+  }
+});
