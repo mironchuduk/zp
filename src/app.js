@@ -744,7 +744,7 @@ function mark(el) {
   el.classList.add('act');
   curHit = el;
 }
-let rateDrag = null;
+let rateDrag = null, rateDragged = false;
 function rateDay(drag, x) {
   const fraction = Math.max(0, Math.min(1, (x - drag.left) / drag.width));
   return drag.d1 + Math.round(fraction * (drag.d2 - drag.d1));
@@ -767,6 +767,7 @@ function draggedRange(drag, x) {
   return { d1: Math.min(drag.anchor, end), d2: Math.max(drag.anchor, end) };
 }
 document.addEventListener('pointerdown', (e) => {
+  if (e.isPrimary) rateDragged = false;
   const chart = e.target.closest?.('.rate-chart');
   if (!chart || !e.isPrimary || e.button !== 0 || rateDrag) return;
   const { d1, d2 } = rpRange();
@@ -785,6 +786,7 @@ document.addEventListener('pointermove', (e) => {
     if (Math.abs(e.clientX - drag.x) < 5) return;
     drag.chart.setPointerCapture(e.pointerId);
     drag.active = true;
+    rateDragged = true;
     hideTip();
   }
   const range = draggedRange(drag, e.clientX);
@@ -806,12 +808,27 @@ function finishRateDrag(e) {
   }
   draw();
 }
+function resetRateSelection() {
+  rateSelection = null;
+  draw();
+}
+document.addEventListener('click', (e) => {
+  // A drag can also generate a click after the chart has been redrawn.
+  if (view !== 'market' || !rateSelection || rateDragged || !e.detail) return;
+  if (e.target.closest('button, a, input, select, label, [data-ni], [data-edge], .mv, .mc')) return;
+  const brush = e.target.closest('.rate-chart')?.querySelector('.rate-brush');
+  if (brush) {
+    const { left, right, top, bottom } = brush.getBoundingClientRect();
+    if (e.clientX >= left && e.clientX <= right && e.clientY >= top && e.clientY <= bottom) return;
+  }
+  resetRateSelection();
+});
 document.addEventListener('pointerup', finishRateDrag);
 document.addEventListener('pointercancel', finishRateDrag);
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || e.repeat || e.defaultPrevented || view !== 'market') return;
   if (rateDrag) finishRateDrag(e);
-  else if (rateSelection) $('.rate-tools button')?.click();
+  else if (rateSelection) resetRateSelection();
 });
 if (typeof window !== 'undefined') addEventListener('blur', finishRateDrag);
 function showTip(el, cx, cy, touch) {
@@ -1134,9 +1151,8 @@ document.addEventListener('click', (e) => {
     cpp[q[0]] = q[1];
     draw();
   } else if (rb) {
-    rateSelection = null;
     rp = rb.dataset.rp;
-    draw();
+    resetRateSelection();
   } else if (pb) {
     per = pb.dataset.p;
     sel = null;
