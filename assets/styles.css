@@ -1,3 +1,5 @@
+/* Переменные палитры и общие стили страниц отчёта. */
+
 :root {
   --arr: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%231c1c24' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   --ink: #1c1c24;
@@ -54,6 +56,7 @@
   --sh: #0006;
   color-scheme: dark;
 }
+/* Плавающая панель валюты, языка, темы и редактирования. */
 #tools {
   position: fixed;
   top: 12px;
@@ -109,6 +112,7 @@ body {
     var(--bg) radial-gradient(900px 500px at 100% 0, var(--g1) 0, transparent 60%),
     radial-gradient(700px 500px at 0 100%, var(--g2) 0, transparent 60%) fixed;
 }
+/* Основная раскладка с навигацией и областью отчёта. */
 .wrap {
   padding: 32px 36px;
   display: grid;
@@ -232,6 +236,7 @@ select {
   font-size: 12px;
   margin-top: 6px;
 }
+/* Сетки показателей и карточки. Ключи data-g и data-cid также используются для сохранения порядка. */
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
@@ -252,6 +257,7 @@ select {
   align-items: center;
   gap: 8px;
 }
+/* Резервируем место под подписи при переключении валют. */
 .card[data-cid] > .cap,
 .card[data-cid] > .s {
   min-height: 2lh;
@@ -363,6 +369,7 @@ tr.y {
 tr.y:hover td {
   background: var(--hover);
 }
+/* Подписи и интерактивные элементы графиков. */
 svg text {
   font-size: 11px;
   fill: var(--mut);
@@ -463,6 +470,7 @@ circle[data-tip]:hover {
   gap: 16px;
   align-items: center;
 }
+/* Режим редактирования порядка блоков и отдельных карточек. */
 .blk {
   position: relative;
   margin-bottom: 14px;
@@ -558,6 +566,7 @@ circle[data-tip]:hover {
     height: 38px;
   }
 }
+/* Сводка дохода по часам, дням, месяцам и годам. */
 .hr {
   gap: 0;
   margin-top: 22px;
@@ -715,6 +724,7 @@ circle[data-tip]:hover {
 .ic2:hover {
   color: var(--ink);
 }
+/* Диалоги ввода и редактирования записей. */
 .modal {
   position: fixed;
   inset: 0;
@@ -886,6 +896,7 @@ svg {
   padding: 12px 0;
   border-top: 1px solid var(--line);
 }
+/* Адаптация навигации, таблиц и сеток к узкому экрану. */
 @media (max-width: 1100px) {
   .hr {
     grid-template-columns: 1fr 1fr;
@@ -1228,6 +1239,7 @@ svg {
   font-weight: 600;
 }
 
+/* Пояснения к показателям при наведении и фокусе с клавиатуры. */
 .card-hint {
   background: transparent;
   padding: 0;
@@ -1246,6 +1258,7 @@ svg {
   border-color: currentColor;
 }
 
+/* Заглушки повторяют форму содержимого во время загрузки. */
 .skeleton {
   position: relative;
   overflow: hidden;
@@ -1300,6 +1313,7 @@ svg {
 .sk-timeline .sk-line:nth-child(4) {
   width: 15%;
 }
+/* Блик запускается только при разрешённой анимации. */
 @media (prefers-reduced-motion: no-preference) {
   .skeleton::after {
     content: '';
@@ -1320,6 +1334,7 @@ svg {
   }
 }
 
+/* Счётчик заработка и индикаторы рабочего времени. */
 #live-clock {
   font-variant-numeric: tabular-nums;
 }
@@ -1415,6 +1430,7 @@ svg {
   line-height: 20px;
   pointer-events: none;
 }
+/* Индикатор фонового обновления сохранённого отчёта. */
 #previewStatus::before {
   content: '';
   flex: none;
@@ -1448,6 +1464,7 @@ svg {
 .bar.dimmed {
   opacity: .12;
 }
+/* Подсветка выбранных в легенде составляющих дохода. */
 .bar.highlighted {
   opacity: 1;
 }
@@ -1455,6 +1472,7 @@ svg {
   opacity: .75;
 }
 
+/* Область выбора периода на графике курса и управление сбросом. */
 .rate-chart {
   touch-action: pan-y pinch-zoom;
   cursor: crosshair;

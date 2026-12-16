@@ -1,9 +1,12 @@
+/** @file Проверки статической публикации приложения на GitHub Pages. */
+
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
+/** Разрешает локальные ссылки относительно index.html, проверяет наличие файлов и компилирует скрипты без запуска. */
 test('Локальные ресурсы доступны при публикации в подкаталоге', () => {
   const root = path.resolve(__dirname, '..');
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');

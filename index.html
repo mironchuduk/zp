@@ -1,10 +1,12 @@
 <!doctype html>
+<!-- Оболочка приложения. Скрипты заменяют содержимое основной области при навигации. -->
 <html lang="ru">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="robots" content="noindex" />
     <meta name="theme-color" content="#F3F4F8" />
+    <!-- Устанавливаем тему до первой отрисовки, чтобы избежать вспышки светлого фона. -->
     <script>
       (function(){var t=localStorage.theme||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.dataset.theme=t})()
     </script>
@@ -18,6 +20,7 @@
       rel="stylesheet"
     />
     <link rel="stylesheet" href="assets/styles.css" />
+    <!-- Скрипты defer выполняются по порядку. app.js использует глобальные функции предыдущих файлов. -->
     <script defer src="src/calc.js"></script>
     <script defer src="config.js"></script>
     <script defer src="src/api.js"></script>
@@ -28,10 +31,12 @@
     <script defer src="src/app.js"></script>
   </head>
   <body>
+    <!-- Объявляем состояние обновления сохранённого отчёта для экранных дикторов. -->
     <div id="previewStatus" role="status" hidden></div>
     <div class="tip" id="tip"></div>
     <div class="pop" id="pop"></div>
     <div id="mh"><span class="mlogo">zp</span></div>
+    <!-- Общие настройки отображения доступны на всех страницах. -->
     <div id="tools">
       <button id="rst" hidden>Сбросить расположение</button>
       <select id="cur" aria-label="Currency">
@@ -49,6 +54,7 @@
       </button>
     </div>
     <div class="wrap">
+      <!-- Навигация и параметры расчётов остаются на месте при смене раздела. -->
       <aside>
         <div class="logo">zp</div>
         <nav id="nav">
@@ -88,6 +94,7 @@
           </div>
         </div>
       </aside>
+      <!-- Начальное содержимое заменяется после загрузки отчёта. -->
       <main id="main">
         <div class="skeleton" role="status" aria-label="Загружаю данные">
           <div class="hd"></div>

@@ -1,12 +1,17 @@
+/** @file Страницы отчёта и их HTML и SVG. Представления читают общую модель D, обработчики в app.js используют атрибуты data-*. */
+
+/** Пересчитывает модель из исходных строк с текущими настройками и курсами. */
 function calc() {
   D = Calc.compute(R, { now: reportDate, hours: st.h, infl: st.i / 100, fx, cpi });
 }
+/** Выбирает месяцы графика. В режиме «Сейчас» график сохраняет всю историю. */
 function range() {
   const M = D.M;
   if (per == 'all' || per == 'now') return M;
   if (per == '12') return M.slice(-12);
   return M.filter((m) => Math.floor(m.idx / 12) == +per);
 }
+/** Подбирает верхнюю границу и деления оси, чтобы подписи легко читались. */
 function niceScale(v) {
   let best = null;
   const k0 = Math.floor(Math.log10(v));
@@ -20,16 +25,19 @@ function niceScale(v) {
   );
   return best || { step: v / 4, n: 4 };
 }
+/** Округляет масштаб до удобного для графика значения. */
 function nice(v) {
   const e = Math.pow(10, Math.floor(Math.log10(v / 4))),
     f = v / 4 / e;
   return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * e;
 }
+/** Разбивает доход месяца на видимые части. Подработки уже входят в сумму без премий, поэтому вычитаем их из оклада. */
 function incomeParts(m, vis, showBonuses = true) {
   const parts = [];
   for (const { k, name } of D.C) {
     if (!vis[k]) continue;
     const color = COL[k % COL.length];
+    /** Добавляет отдельный сегмент с привязкой к компании и типу выплаты. */
     const add = (value, label, bonus = false) => {
       if (value > 0) parts.push({ k, value, name, label, color, opacity: bonus ? 0.4 : 1, bonus });
     };
@@ -39,7 +47,9 @@ function incomeParts(m, vis, showBonuses = true) {
   }
   return parts;
 }
+/** Собирает подсказку столбца из его составляющих и итога. */
 function incomeTip(m, parts, total) {
+  /** Форматирует сумму для подсказки в валюте отчёта. */
   const money = (v) => v.toLocaleString(LOC(), { maximumFractionDigits: 2 }) + '&nbsp;' + sym();
   const rows = parts
     .map(
@@ -49,23 +59,33 @@ function incomeTip(m, parts, total) {
     .join('');
   return `<div class="income-tip"><b>${mname(m)}</b>${rows}<div class="income-total"><span>Итого</span><strong>${money(total)}</strong></div></div>`;
 }
+/** Строит SVG-контур сегмента с учётом скругления верхнего края. */
 function barPath([left, right, top, bottom, radius]) {
   const edge = radius
     ? `V${top + radius} Q${left} ${top} ${left + radius} ${top} H${right - radius} Q${right} ${top} ${right} ${top + radius}`
     : `V${top} H${right}`;
   return `M${left} ${bottom} ${edge} V${bottom} Z`;
 }
+/**
+ * Рисует месячные доходы на главной и в разделе компаний. Индексы связывают столбцы с детализацией, координаты нужны для анимации.
+ * @param {Array} ms Месяцы в порядке отображения.
+ * @param {Array} vis Видимые компании.
+ * @param {boolean} main Режим главной страницы.
+ * @param {boolean} [showBonuses=true] Включать премии в столбцы и итоги.
+ */
 function chart(ms, vis, main, showBonuses = true) {
   const W = CW(),
     H = main ? 250 : 200,
     pb = 22,
     pt = 10,
+    /** Суммирует видимые сегменты для расчёта высоты столбца. */
     tot = (m) => m.s.reduce((a, v, k) => a + (vis[k] ? v + (showBonuses ? m.p[k] : 0) : 0), 0),
     sc = niceScale(Math.max(1, ...ms.map(tot)) * (ms.length <= 14 ? 1.12 : 1.02)),
     mx = sc.step * sc.n,
     pl = Math.max(42, n0(mx).length * 7.4 + 14),
     bw = (W - pl) / ms.length,
     bwid = Math.min(bw * 0.7, 48),
+    /** Переводит величину дохода в вертикальную координату SVG. */
     y = (v) => pt + (H - pt - pb) * (1 - v / mx);
   let g = '<g class="income-axis">';
   for (let t = 0; t <= sc.n; t++) {
@@ -98,7 +118,9 @@ function chart(ms, vis, main, showBonuses = true) {
   });
   return `<svg data-income="${main ? 'main' : vis.indexOf(true)}" viewBox="0 0 ${W} ${H}" width="100%">${g}</svg>`;
 }
+/** Отображает долю в процентах. */
 const pct = (x) => (x * 100).toFixed(1).replace('.', DS()) + '%';
+/** Показывает доли компаний на кольцевой диаграмме и рядом приводит суммы и премии. */
 function dist(ms) {
   const lab =
     per == 'all' || per == 'now'
@@ -128,18 +150,21 @@ function dist(ms) {
   return `<div class="card big"><div class="cap">Вклад компаний, ${lab}</div><div class="dist"><svg viewBox="0 0 180 180" width="180" height="180">${arcs}<text class="dist-total" x="90" y="89" text-anchor="middle" style="font-size:17px;font-weight:700;fill:var(--ink)">${n0(T)}</text><text x="90" y="105" text-anchor="middle" style="font-size:10px">всего · ${sym()}</text></svg>
  <div>${C.map((x) => `<div data-motion="row-${x.c.k}" class="dr"><div><i class="dot" style="background:${COL[x.c.k % 6]}"></i><b>${x.c.name}</b></div><div class="dbar"><span style="width:${(x.t / T) * 100}%;background:${COL[x.c.k % 6]}"></span></div><div class="r"><b>${$$(x.t)}</b> · ${pct(x.t / T)}${x.p > 0.005 ? `<small>в т.ч. премии ${$$(x.p)}</small>` : ''}</div></div>`).join('')}</div></div></div>`;
 }
+/** Формирует подпись активного периода обзора. */
 const plab = () =>
   per == 'all' || per == 'now'
     ? 'за всё время'
     : per == '12'
       ? 'за последние 12 месяцев'
       : 'за ' + per + ' год';
+/** Оценивает влияние валютных колебаний, сравнивая фактический доход с доходом по курсам начала периода. */
 function fxEff(ms) {
   const ref = dayOf(new Date(Math.floor(ms[0].idx / 12), ms[0].idx % 12, 1)),
     today = dayOf(new Date()),
     O = { hours: st.h, infl: st.i / 100 },
     cs = [...new Set(R.map((r) => r.cur))].filter((c) => c != st.cur),
     act = ms.reduce((a, m) => a + m.tot, 0),
+    /** Повторяет расчёт с заданной функцией курса и суммирует только исследуемые месяцы. */
     run = (f) => {
       const d = Calc.compute(R, { ...O, fx: f });
       return ms.reduce((a, m) => a + d.M[m.i].tot, 0);
@@ -159,15 +184,18 @@ function fxEff(ms) {
       .filter((x) => Math.abs(x.eff) > 0.005),
   };
 }
+/** Показывает валютный эффект за период и вклад отдельных валют. */
 function fxBlock(ms) {
   if (!fxUsed || !ms.length) return '';
   const e = fxEff(ms);
   if (!e.by.length) return '';
   const p = e.cons ? e.eff / e.cons : null,
+    /** Добавляет знак изменения к денежной сумме. */
     sg = (x) => (x > 0 ? '+' : '') + $$(x);
   return `<div class="card big"><div class="cap">Влияние курсов валют, ${plab()}${ni('Эффект = доход по реальным курсам минус тот же доход по курсам на начало периода. Плюс: курс помог, минус: отнял.')}</div><div class="grid" data-g="fx" style="margin:10px 0">${card(sym(), 'Доход фактически', $$(e.act), 'по курсам НБ РБ на каждую дату')}${card('=', 'При курсах на начало периода', $$(e.cons), 'если бы курсы не менялись')}${card('±', 'Эффект курсов', sg(e.eff), p == null ? '' : pc(p) + ' к доходу', gc(e.eff))}</div>
  ${e.by.map((x) => `<div class="dr" style="grid-template-columns:90px 1fr 150px"><div><b>${x.c}</b></div><div class="s">1 ${st.cur} = ${rateFormat(1 / x.r0)} ${x.c} → ${rateFormat(1 / x.r1)} ${x.c}: ${x.c} ${x.r1 >= x.r0 ? 'укрепился' : 'ослаб'} на ${pct(Math.abs(x.r1 / x.r0 - 1))}</div><div class="r"><b class="${gc(x.eff)}">${sg(x.eff)}</b></div></div>`).join('')}</div>`;
 }
+/** Показывает долю премий в доходе за выбранный период. */
 function premBlock(ms) {
   const J = ms.reduce((a, m) => a + m.jobs.reduce((x, y) => x + y, 0), 0),
     T = ms.reduce((a, m) => a + m.tot, 0),
@@ -180,23 +208,29 @@ function premBlock(ms) {
     }))
       .filter((x) => x.t > 0.005)
       .sort((a, b) => b.t - a.t),
+    /** Делит полосу высоты h между премией p и остальным доходом из общей суммы t. */
     bar = (p, t, h) =>
       `<div class="sb" style="height:${h}px"><span style="width:${(1 - p / t) * 100}%;background:var(--ac)"></span><span style="width:${(p / t) * 100}%;background:#e4607a"></span></div>`;
   return `<div class="card big"><div class="cap">Доля премий в доходе, ${plab()}${ni('Сколько дохода за период пришло из премий, в целом и по каждой компании.')}</div>
  <div class="pm"><div><div class="big2">${pct(P / T)}</div><div class="s">${P > 0 ? $$(P) + ' из ' + $$(T) : 'премий за период не было'}</div></div><div>${bar(P, T, 16)}<div class="leg" style="margin-top:10px"><span style="cursor:default"><i class="dot" style="background:var(--ac)"></i>зарплата ${$$(T - P - J)}${J ? ' · Подработки ' + $$(J) : ''}</span><span style="cursor:default"><i class="dot" style="background:#e4607a"></i>премии ${$$(P)}</span></div></div></div>
  ${C.map((x) => `<div data-motion="row-${x.c.k}" class="dr" style="grid-template-columns:150px 1fr 190px"><div><i class="dot" style="background:${COL[x.c.k % 6]}"></i><b>${x.c.name}</b></div>${bar(x.p, x.t, 8)}<div class="r"><b>${pct(x.p / x.t)}</b><small>${$$(x.p)} из ${$$(x.t)}</small></div></div>`).join('')}</div>`;
 }
+/** Сравнивает доходы за сопоставимые интервалы с поправкой на инфляцию. */
 function growthBlock() {
   const t = new Date(),
     cy = t.getFullYear(),
     tm = t.getMonth(),
     td = t.getDate(),
+    /** Форматирует изменение со знаком. */
     sg = (x) => (x > 0 ? '+' : '') + $$(x),
+    /** Преобразует календарную дату в номер дня UTC. */
     dn = (y, m, d) => Date.UTC(y, m, d) / 864e5,
+    /** Находит середину интервала в долях месяца для поправки на рост цен. */
     mid = (a, b) => {
       const x = new Date(((a + b) / 2) * 864e5);
       return x.getUTCFullYear() * 12 + x.getUTCMonth() + (x.getUTCDate() - 1) / 30.4;
     },
+    /** Сравнивает суммы двух периодов по включительным границам дней. */
     cmp = (lab, pl, a, b, a0, b0) => {
       const c = D.daySum(a, b),
         p = D.daySum(a0, b0);
@@ -234,6 +268,7 @@ function growthBlock() {
  <div class="grid" data-g="growth" style="margin:12px 0">${card('%', 'Реальный рост, 12 мес.', pc(l.r), 'номинально ' + pc(l.g), gc(l.r))}${card('↗', 'Среднегодовой рост', pc(D.cagrR), 'номинально ' + pc(D.cagr), gc(D.cagrR))}${ytd ? card('△', `${cy} к ${cy - 1}, тот же период`, pc(ytd.rg), sg(ytd.d) + ' · номинально ' + pc(ytd.g), gc(ytd.rg)) : ''}</div>
  ${R2.length ? `<div style="overflow-x:auto"><table><tr><th>Период</th><th>Доход</th><th>Сравнение с</th><th>Доход</th><th>Изменение</th><th>Изменение, %</th><th>С учётом инфляции</th></tr>${R2.map((x) => `<tr><td><b>${x.lab}</b></td><td>${$$(x.c)}</td><td>${x.pl}</td><td>${$$(x.p)}</td><td class="${gc(x.d)}">${sg(x.d)}</td><td class="${gc(x.g)}">${pc(x.g)}</td><td class="${gc(x.rg)}">${pc(x.rg)} <span class="s">(${sg(x.dr)})</span></td></tr>`).join('')}</table></div>` : '<div class="s">Для сравнения нужен хотя бы год данных.</div>'}</div>`;
 }
+/** Связывает пункты легенды с фильтрами графика и суммами за видимый период. */
 function incomeLegend(ms, showBonuses) {
   if (!ms.length) return '';
   const period = mname(ms[0]) + (ms.length > 1 ? ' — ' + mname(ms[ms.length - 1]) : '');
@@ -261,6 +296,7 @@ function incomeLegend(ms, showBonuses) {
   }
   return items.join('');
 }
+/** Собирает обзор, совмещая показатели карьеры с блоками выбранного периода. */
 function home() {
   const l = D.l12,
     A = D.all,
@@ -271,6 +307,7 @@ function home() {
     showBonuses = !hide.has('bonus'),
     visible = D.C.map((c) => !hide.has(c.k)),
     details = m ? incomeParts(m, visible, showBonuses) : [],
+    /** Нормирует показатель, сохраняя отсутствие данных отдельно от нулевого дохода. */
     dv = (x) => (x == null ? null : x / dd);
   const o = [
     ['now', 'Сейчас'],
@@ -291,9 +328,11 @@ function home() {
         : per == 'all'
           ? A
           : D.ys.find((s) => s.y == +per) || l;
+  /** Формирует ячейку сводки со значением и подписью для сравнения. */
   const hs = (lab, v, al) =>
     `<div class="hs"><span class="cap">${lab}</span><b>${v}</b><small>${al}</small></div>`;
   const L = [],
+    /** Регистрирует блок обзора по устойчивому идентификатору для сохранения порядка. */
     B = (id, x) => {
       L.push({ id, html: x });
       return '';
@@ -304,6 +343,7 @@ function home() {
     maxS = sr.reduce((a, r) => (uu(r) > uu(a) ? r : a), sr[0]),
     Mx = D.M,
     th = D.rec.tot * 0.97,
+    /** Ищет наибольший оклад за полный отработанный месяц. Исключает текущий месяц и подработки. */
     mxs = (() => {
       let b = null;
       D.M.forEach((m) => {
@@ -340,6 +380,7 @@ function home() {
   return '<h2>Обзор' + tickerHtml() + '</h2>' + wrap('home', L);
 }
 const cpp = {};
+/** Строит подробный отчёт по одной компании и её выплатам. */
 function det(c) {
   const k = c.k,
     Cf = D.f[k],
@@ -348,7 +389,9 @@ function det(c) {
   const i0 = idxs[0],
     i1 = idxs[idxs.length - 1],
     today = dayOf(new Date()),
+    /** Пересчитывает исходную сумму по курсу начала записи. */
     u = (r) => r.a * D.fx(r.cur, dayOf(r.s)),
+    /** Сохраняет исходную валюту и при необходимости показывает приблизительный эквивалент. */
     am = (r) => (r.cur == st.cur ? $$(r.a) : n0(r.a) + '\u00a0' + r.cur + ' (≈' + $$(u(r)) + ')'),
     sr = R.filter((r) => r.c == c.name && !r.p).sort((a, b) => a.s - b.s),
     pr = R.filter((r) => r.c == c.name && r.p).sort((a, b) => a.s - b.s),
@@ -427,6 +470,7 @@ function det(c) {
    .join('')}</table></div>
  ${mode == 'now' ? '' : `<div><div class="cap">Премии</div>${prw.length ? `<table>${prw.map((r) => `<tr><td>${r.e ? 'за ' + dt(r.s) + ' — ' + dt(r.e) : dt(r.s) + ' (за год до даты)'}</td><td>${am(r)}</td></tr>`).join('')}</table>` : '<div class="s" style="margin-top:10px">Премий не было</div>'}</div>`}</div></div>`;
 }
+/** Собирает страницу компаний с разбивкой доходов. */
 function cos() {
   return `<h2>Компании</h2><div class="grid" style="grid-template-columns:1fr">${D.C.slice()
     .sort(recent)
@@ -437,6 +481,7 @@ function cos() {
     })
     .join('')}</div>`;
 }
+/** Сводит результаты по годам и выводит детализацию выбранных строк. */
 function years() {
   const l = D.l12,
     p = D.p12;
@@ -457,11 +502,17 @@ function years() {
    .join('')}</table>
  </div>`;
 }
+/** Приводит сумму к валюте отчёта на дату начала записи. */
 const uu = (r) => r.a * D.fx(r.cur, dayOf(r.s)),
+  /** Показывает исходную сумму и эквивалент при несовпадении валют. */
   amx = (r) => (r.cur == st.cur ? $$(r.a) : n0(r.a) + '\u00a0' + r.cur + ' (≈' + $$(uu(r)) + ')'),
+  /** Экранирует двойные кавычки в тексте атрибута подсказки. */
   qt = (s) => s.replace(/"/g, '&quot;'),
+  /** Создаёт доступный с клавиатуры значок пояснения. */
   ni = (t) => `<span class="ni" data-ni="${qt(t)}" tabindex="0">i</span>`;
+/** Ставит действующие договоры первыми, остальные сортирует от недавних к старым. */
 const recent = (a, b) => (b.open ? 1e15 : +b.to) - (a.open ? 1e15 : +a.to) || b.from - a.from;
+/** Рисует периоды работы компаний на единой шкале времени. */
 function timeline() {
   const C = D.C,
     rows = R.filter((r) => !r.p),
@@ -472,6 +523,7 @@ function timeline() {
     pl = W < 420 ? 72 : 100,
     LH = 40,
     H = C.length * LH + 28,
+    /** Переводит дату в горизонтальную координату шкалы. */
     x = (d) => pl + ((Math.min(Math.max(d, d0), d1) - d0) / (d1 - d0)) * (W - pl - 8);
   let g = '';
   for (let y = Math.floor(D.first / 12) + (D.first % 12 ? 1 : 0); y <= Math.floor(D.cur / 12); y++) {
@@ -503,6 +555,7 @@ function timeline() {
     });
   return `<svg viewBox="0 0 ${W} ${H}" width="100%">${g}</svg>`;
 }
+/** Сопоставляет номинальную зарплату с её эквивалентом в сегодняшних ценах. */
 function salChart(M, rate, real) {
   if (!M.length) return '<div class="s">График появится после завершения первого месяца.</div>';
   const W = CW(),
@@ -513,6 +566,7 @@ function salChart(M, rate, real) {
     mx = sc.step * sc.n,
     pl = Math.max(42, n0(mx).length * 7.4 + 14),
     bw = (W - pl) / M.length,
+    /** Переводит зарплату в координату общей оси обеих линий. */
     y = (v) => pt + (H - pt - pb) * (1 - v / mx);
   let g = '<g class="income-axis">';
   for (let t = 0; t <= sc.n; t++) {
@@ -520,6 +574,7 @@ function salChart(M, rate, real) {
     g += `<line x1="${pl}" x2="${W}" y1="${y(v)}" y2="${y(v)}" style="stroke:var(--line)"/><text x="${pl - 6}" y="${y(v) + 4}" text-anchor="end">${n0(v)}</text>`;
   }
   g += '</g>';
+  /** Формирует точки ступенчатой линии для одного ряда зарплат. */
   const pts = (v) => M.map((m, j) => `${pl + j * bw},${y(v[j])} ${pl + (j + 1) * bw},${y(v[j])}`).join(' ');
   g += `<polyline fill="none" stroke="#6c4de0" stroke-width="2.5" points="${pts(rate)}"/><polyline fill="none" stroke="#e4607a" stroke-width="2.5" stroke-dasharray="6 4" points="${pts(real)}"/>`;
   M.forEach((m, j) => {
@@ -529,6 +584,7 @@ function salChart(M, rate, real) {
   });
   return `<svg class="salary-chart" viewBox="0 0 ${W} ${H}" width="100%">${g}</svg>`;
 }
+/** Собирает карьерную историю, статистику повышений и сравнение зарплаты с инфляцией. */
 function career() {
   const M = D.completedMonths,
     rows = R.filter((r) => !r.p && !r.gig).sort((a, b) => a.s - b.s),
@@ -557,17 +613,21 @@ function career() {
   });
   const up = ch.filter((x) => x.same && x.g > 0.0001),
     mv = ch.filter((x) => !x.same && x.g != null),
+    /** Находит среднее или возвращает null, когда наблюдений нет. */
     av = (a) => (a.length ? a.reduce((s, v) => s + v, 0) / a.length : null);
   const ng0 = 0;
   const ng = j0 >= 0 ? now / rate[j0] - 1 : null,
     rg = j0 >= 0 ? now / real[j0] - 1 : null;
   const L = [],
+    /** Добавляет блок карьеры с ключом для настройки расположения. */
     B = (id, x) => {
       L.push({ id, html: x });
       return '';
     };
+  /** Сравнивает годовой рост зарплаты с ростом цен. */
   const vd = (() => {
     const cy = Math.floor(D.cur / 12),
+      /** Выбирает месяцы года для сравнения зарплат. */
       ym = (y) => {
         const v = M.filter((m) => Math.floor(m.idx / 12) == y && rate[m.i] > 0).map((m) => rate[m.i]);
         return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
@@ -605,11 +665,13 @@ function career() {
   )}`;
   return '<h2>Карьера</h2>' + wrap('career', L);
 }
+/** Выбирает русскую форму слова по последним цифрам числа. */
 const plr = (n, a) => {
     const m = n % 100,
       d = n % 10;
     return n + ' ' + (m > 10 && m < 15 ? a[2] : d == 1 ? a[0] : d > 1 && d < 5 ? a[1] : a[2]);
   },
+  /** Выражает длительность стажа в годах и месяцах. */
   expStr = (mo) => {
     mo = Math.round(mo);
     if (lang == 'en') {
@@ -629,11 +691,13 @@ const plr = (n, a) => {
         .join(' и ') || '0 месяцев'
     );
   };
+/** Восстанавливает порядок блоков страницы и добавляет элементы управления к непустым блокам. */
 function wrap(v, L) {
   let o = [];
   try {
     o = JSON.parse(localStorage['ord_' + v] || '[]');
   } catch (e) {}
+  /** Отправляет незнакомые ключи в конец сохранённого списка. */
   const ix = (x) => {
     const i = o.indexOf(x.id);
     return i < 0 ? 99 : i;
@@ -646,6 +710,7 @@ function wrap(v, L) {
     )
     .join('');
 }
+/** Сохраняет порядок блоков активной страницы. */
 const saveOrder = (v) => {
   localStorage['ord_' + v] = JSON.stringify(
     [...document.querySelectorAll('.blk[data-view="' + v + '"]')].map((b) => b.dataset.b),
@@ -655,6 +720,7 @@ let drag = null;
 const layoutButton = $('#layoutEdit'),
   resetButton = $('#rst');
 let editingView = null;
+/** Согласует видимость и состояние кнопок с режимом редактирования. */
 function updateLayoutTools() {
   const available = D && !document.body.classList.contains('auth') && $('#main .blk');
   if (editingView && (!available || editingView !== view)) {
@@ -674,20 +740,24 @@ function updateLayoutTools() {
       .querySelectorAll('.blk[draggable],.card[draggable]')
       .forEach((el) => el.removeAttribute('draggable'));
 }
+/** Переключает редактирование страницы и синхронизирует настройки при выходе. */
 layoutButton.onclick = () => {
   if (editingView) syncSettings();
   editingView = editingView ? null : view;
   updateLayoutTools();
 };
+/** Выходит из редактирования по Escape через обычную кнопку завершения. */
 document.addEventListener('keydown', (e) => {
   if (editingView && e.key === 'Escape') layoutButton.click();
 });
+/** Снимает разрешение на перетаскивание, если пользователь только нажал на ручку. */
 document.addEventListener('mouseup', () => {
   if (!drag)
     document
       .querySelectorAll('.blk[draggable],.card[draggable]')
       .forEach((el) => el.removeAttribute('draggable'));
 });
+/** Меняет соседние блоки местами по нажатию стрелки. */
 document.addEventListener('click', (e) => {
   if (!editingView) return;
   const a = e.target.closest && e.target.closest('[data-mv]');
@@ -700,10 +770,12 @@ document.addEventListener('click', (e) => {
     saveOrder(b.dataset.view);
   }
 });
+/** Разрешает перетаскивать блок за ручку в режиме редактирования. */
 document.addEventListener('mousedown', (e) => {
   const g = e.target.closest && e.target.closest('.gr');
   if (editingView && g) g.closest('.blk').draggable = true;
 });
+/** Запоминает перемещаемый элемент и отмечает его на странице. */
 document.addEventListener('dragstart', (e) => {
   if (!editingView) return;
   const b =
@@ -715,6 +787,7 @@ document.addEventListener('dragstart', (e) => {
   e.dataTransfer.setData('text/plain', b.dataset.b || b.dataset.cid);
   b.classList.add('dragging');
 });
+/** Выбирает место вставки блока по позиции указателя. */
 document.addEventListener('dragover', (e) => {
   if (!drag || !drag.classList.contains('blk')) return;
   e.preventDefault();
@@ -724,6 +797,7 @@ document.addEventListener('dragover', (e) => {
     t.parentNode.insertBefore(drag, e.clientY < r.top + r.height / 2 ? t : t.nextSibling);
   }
 });
+/** Завершает перенос, убирает временные стили и сохраняет порядок. */
 document.addEventListener('dragend', () => {
   if (!drag) return;
   drag.draggable = false;
@@ -732,6 +806,7 @@ document.addEventListener('dragend', () => {
   else saveOrder(drag.dataset.view);
   drag = null;
 });
+/** После подтверждения сбрасывает порядок блоков и карточек на всех страницах. */
 resetButton.onclick = () => {
   if (!editingView || !confirm(T('Сбросить расположение блоков и карточек во всех разделах?'))) return;
   Object.keys(localStorage)
@@ -739,6 +814,7 @@ resetButton.onclick = () => {
     .forEach((k) => delete localStorage[k]);
   if (D) draw();
 };
+/** Восстанавливает порядок карточек отдельно для каждой сетки. */
 const cardOrder = () =>
     document.querySelectorAll('.grid[data-g]').forEach((g) => {
       let o = [];
@@ -750,15 +826,18 @@ const cardOrder = () =>
         const oldLabels = ['Последний год с данными', 'За последние 12 мес.', 'Latest year with data', 'Last 12 mo.'];
         o = o.map((id) => oldLabels.includes(id) ? 'cpi-recent' : id);
       }
+      /** Определяет позицию карточки по её сохранённому ключу. */
       const ix = (c) => {
         const i = o.indexOf(c.dataset.cid);
         return i < 0 ? 99 : i;
       };
       [...g.children].sort((a, b) => ix(a) - ix(b)).forEach((c) => g.appendChild(c));
     }),
+  /** Записывает текущую последовательность карточек сетки. */
   saveCards = (g) => {
     localStorage['oc_' + g.dataset.g] = JSON.stringify([...g.children].map((c) => c.dataset.cid));
   };
+/** Перемещает карточку стрелками внутри её сетки. */
 document.addEventListener('click', (e) => {
   if (!editingView) return;
   const a = e.target.closest && e.target.closest('[data-mc]');
@@ -771,10 +850,12 @@ document.addEventListener('click', (e) => {
     saveCards(c.parentNode);
   }
 });
+/** Включает перетаскивание отдельной карточки за ручку. */
 document.addEventListener('mousedown', (e) => {
   const g = e.target.closest && e.target.closest('.gc');
   if (editingView && g) g.closest('.card').draggable = true;
 });
+/** Выбирает позицию карточки в пределах исходной сетки. */
 document.addEventListener('dragover', (e) => {
   if (!drag || !drag.classList.contains('card')) return;
   e.preventDefault();
@@ -786,8 +867,10 @@ document.addEventListener('dragover', (e) => {
 });
 if (typeof window != 'undefined') {
   let rt;
+  /** Откладывает перерисовку до окончания серии изменений размера окна. */
   addEventListener('resize', () => {
     clearTimeout(rt);
+    /** Пересчитывает размеры графиков после паузы, если отчёт уже загружен. */
     rt = setTimeout(() => {
       if (D) draw();
     }, 200);
@@ -798,14 +881,18 @@ let MK = null,
   MKbusy = false,
   rp = 'all',
   rateSelection = null;
+/** Преобразует индекс месяца в подпись месяца и года. */
 const mi = (i) => MN[i % 12] + ' ' + Math.floor(i / 12),
+  /** Форматирует номер дня через полдень UTC. */
   dstr = (d) => dt(new Date(d * 864e5 + 432e5)),
+  /** Подписывает последнюю доступную точку CPI с учётом частоты публикации. */
   lastLbl = () =>
     cpiMeta.pts
       ? cpiMeta.monthly
         ? mi(cpiMeta.last)
         : Math.floor(cpiMeta.last / 12) + ' год'
       : 'нет данных';
+/** Определяет инфляцию за год и статус доступных наблюдений. */
 function yInfl(y) {
   const P = cpiMeta.pts;
   if (!P) return { v: st.i / 100, note: 'ручная ставка' };
@@ -827,6 +914,7 @@ function yInfl(y) {
     note: y <= Math.floor(cpiMeta.last / 12) ? '' : 'оценка',
   };
 }
+/** Собирает сводные показатели CPI и годовую таблицу для валюты отчёта. */
 function cpiBlock() {
   const E = Math.min(D.cur, cpiMeta.last || D.cur),
     S = D.first,
@@ -837,6 +925,7 @@ function cpiBlock() {
     rows = [];
   for (let y = cy; y >= fy; y--)
     rows.push({ y, ...yInfl(y), cum: cpi(Math.min(y * 12 + 11, D.cur)) / cpi(S) - 1 });
+  /** Использует один ключ карточки для годового и месячного источников. */
   const recent = (title, value, note) => card('↻', title, pc(value), note, '', 'cpi-recent');
   const rec = cpiMeta.monthly
     ? recent('За 12 месяцев', cpi(E) / cpi(E - 12) - 1, 'до ' + mi(E))
@@ -847,17 +936,22 @@ function cpiBlock() {
  <div class="grid" data-g="cpi" style="margin:12px 0">${card('Ø', 'Средняя за карьеру', pc(avg), 'в год, по данным до ' + lastLbl())}${card('∑', 'Накопленная за карьеру', pc(ratio - 1), 'цены ×' + n2(ratio))}${rec}${card('◷', 'Свежесть данных', lastLbl(), cpiMeta.src)}</div>
  <table><tr><th>Год</th><th>Инфляция за год</th><th>Накопленная с начала карьеры</th><th>Данные</th></tr>${rows.map((x) => `<tr><td><b>${x.y}</b></td><td>${pc(x.v)}</td><td>${pc(x.cum)}</td><td class="s">${x.note || 'официальные'}</td></tr>`).join('')}</table></div>`;
 }
+/** Загружает котировки с начала первого месяца отчёта и отмечает время загрузки. */
 async function loadMarket() {
   const minD = dayOf(new Date(Math.floor(D.first / 12), D.first % 12, 1));
   MK = { ...(await fxArr(['USD', 'EUR', 'RUB'], minD)), t: Date.now() };
 }
+/** Читает стоимость единицы валюты в BYN, ограничивая индекс границами истории. */
 const bnk = (c, d) => (c == 'BYN' ? 1 : MK.A[c][Math.min(Math.max(d - MK.lo, 0), MK.N - 1)]),
+  /** Выражает единицу выбранной валюты в валюте c на день d. */
   marketRate = (c, d) => crossRate(bnk, st.cur, c, d);
+/** Сопоставляет текущие курсы со средними за карьеру и отдельные годы. */
 function fxAvgBlock() {
   const today = dayOf(new Date()),
     CS = quoteCurrencies(),
     cy = new Date().getFullYear(),
     fy = Math.floor(D.first / 12),
+    /** Усредняет дневные кросс-курсы в доступной части интервала. */
     avg = (c, a, b) => {
       let s = 0,
         n = 0;
@@ -867,6 +961,7 @@ function fxAvgBlock() {
       }
       return n ? s / n : null;
     },
+    /** Задаёт календарные границы для среднего курса за год. */
     yr = (y, c) => avg(c, dayOf(new Date(y, 0, 1)), dayOf(new Date(y, 11, 31))),
     rows = [
       ['Сегодня', CS.map((c) => marketRate(c, today)), null],
@@ -881,6 +976,7 @@ function fxAvgBlock() {
   return `<div class="card big"><div class="cap">Курсы валют: сколько стоит 1 ${st.cur}${ni('Официальные курсы НБ РБ. Для года среднее по дням года, процент: изменение к предыдущему году. Рост означает укрепление выбранной валюты.')}</div>
  <table><tr><th>Период</th>${CS.map((c) => `<th>1 ${st.cur} = ${c}</th>`).join('')}</tr>${rows.map(([n, v, p]) => `<tr><td><b>${n}</b></td>${v.map((x, i) => `<td>${x == null ? '—' : rateFormat(x)}${p && p[i] ? ` <span class="s">${pc(x / p[i] - 1)}</span>` : ''}</td>`).join('')}</tr>`).join('')}</table></div>`;
 }
+/** Определяет полный интервал оси времени независимо от выделения пользователя. */
 function rpRange() {
   const today = dayOf(new Date()),
     cy = new Date().getFullYear(),
@@ -902,13 +998,16 @@ function rpRange() {
   if (rateSelection && (rateSelection.d1 < d1 || rateSelection.d2 > d2)) rateSelection = null;
   return { d1, d2, ys };
 }
+/** Показывает курс на обеих границах выделения и относительное изменение. */
 function rateSummary(c, start, end) {
   const a = marketRate(c, start), b = marketRate(c, end);
   return `${rateFormat(a)} → ${rateFormat(b)} <span class="s">${pc(b / a - 1)}</span>`;
 }
+/** Выбирает точность по величине курса и локализует десятичный разделитель. */
 function rateFormat(v) {
   return (v < 0.1 ? v.toFixed(4) : v < 10 ? v.toFixed(3) : v < 100 ? v.toFixed(2) : v.toFixed(1)).replace('.', DS());
 }
+/** Рисует историю одной пары и слой выделения без изменения масштаба графика. */
 function rateChart(c, d1, d2, col) {
   const W = Math.max(300, Math.min(560, CW())),
     H = 210,
@@ -925,7 +1024,9 @@ function rateChart(c, d1, d2, col) {
   const pad = (mx - mn || mx * 0.02) * 0.12;
   mn -= pad;
   mx += pad;
+  /** Переводит день в позицию по горизонтали. */
   const x = (d) => pl + ((d - d1) / (d2 - d1 || 1)) * (W - pl - 8),
+    /** Переводит курс в позицию по вертикали. */
     y = (v) => pt + (H - pt - pb) * (1 - (v - mn) / (mx - mn)),
     f = rateFormat;
   let g = '';
@@ -952,6 +1053,7 @@ function rateChart(c, d1, d2, col) {
     </svg>`).join('')}
   </g></svg></svg>`;
 }
+/** Объединяет графики валют общим выбором периода и кнопкой сброса. */
 function fxLineBlock() {
   const { d1, d2, ys } = rpRange(),
     seg = [['all', 'Вся карьера'], ['12', '12 месяцев'], ...ys.map((y) => [String(y), String(y)])]
@@ -971,9 +1073,11 @@ function fxLineBlock() {
   </div>
   <div class="s rate-help">Проведите по графику, чтобы выбрать период</div><div class="rcs">${cs}</div></div>`;
 }
+/** Сравнивает валютные пары по началу и концу рассматриваемого периода. */
 function fxChgBlock() {
   const { d1, d2 } = rateSelection || rpRange(),
     CS = ['USD', 'EUR', 'BYN', 'RUB'],
+    /** Получает кросс-курс для произвольной пары на одну и ту же дату. */
     v = (a, b, d) => crossRate(bnk, a, b, d);
   return `<div class="card big"><div class="cap">Как менялись курсы, ${dstr(d1)} — ${dstr(d2)}${ni('Как изменилась стоимость валюты в строке, если измерять её в валюте столбца. Например, строка EUR, столбец USD: +5% значит, что евро подорожал к доллару на 5%.')}</div>
  <table><tr><th>Валюта</th>${CS.map((c) => `<th>к ${c}</th>`).join('')}</tr>${CS.map(
@@ -985,8 +1089,11 @@ function fxChgBlock() {
      }).join('')}</tr>`,
  ).join('')}</table></div>`;
 }
+/** Показывает источники рыночных данных и время обновления. */
 function srcBlock() {
+  /** Собирает строку сведений об источнике. */
   const r = (n, t) => `<div class="sr"><b>${n}</b><div class="s" style="font-size:13px">${t}</div></div>`,
+    /** Форматирует отметку времени обновления. */
     tm = (t) =>
       new Date(t).toLocaleString(LOC(), {
         day: 'numeric',
@@ -996,6 +1103,7 @@ function srcBlock() {
       });
   return `<div class="card big"><div class="cap">Откуда данные</div>${r('Таблица Google', `${R.length} строк, загружена ${loadedAt ? tm(loadedAt) : '—'}`)}${r('Курсы валют', 'НБ РБ (api.nbrb.by): USD, EUR, RUB к белорусскому рублю' + (MK ? `, последний курс на ${dstr(Math.max(...Object.values(MK.lastD)))}, загружено ${tm(MK.t)}` : fxUsed ? '' : ' (для расчётов не нужны: все суммы в ' + st.cur + ')'))}${r('Инфляция', `${cpiMeta.src}, последние данные: ${lastLbl()}${cpiMeta.t ? ', обновлено ' + tm(cpiMeta.t) : ''}`)}</div>`;
 }
+/** Собирает страницу курсов и инфляции с учётом состояния загрузки. */
 function market() {
   if (!MK && !MKbusy && !MKerr) {
     MKbusy = true;
@@ -1011,6 +1119,7 @@ function market() {
       });
   }
   const L = [],
+    /** Привязывает блок страницы курсов к ключу сохранённого порядка. */
     B = (id, x) => {
       L.push({ id, html: x });
       return '';
@@ -1019,10 +1128,13 @@ function market() {
   return '<h2>Курсы и инфляция</h2>' + wrap('market', L);
 }
 
+/** Имитирует структуру выбранной страницы до получения отчёта. */
 function loadingSkeleton(section) {
   const line = '<div class="sk-line"></div>';
   const panel = '<div class="sk-panel"></div>';
+  /** Создаёт заглушку одной карточки. */
   const card = (body) => `<div class="card big">${line}${body}</div>`;
+  /** Объединяет заглушки показателей в сетку. */
   const metrics = (count) =>
     `<div class="grid" data-g="kpi">${('<div class="card">' + line.repeat(3) + '</div>').repeat(count)}</div>`;
   const rows = card('<div class="sk-rows">' + line.repeat(7) + '</div>');
@@ -1053,6 +1165,7 @@ function loadingSkeleton(section) {
   return `<div class="skeleton" role="status" aria-label="${T('Загружаю данные')}"><div class="hd">${line}</div>${body}</div>`;
 }
 
+/** Создаёт страницу счётчика с индикаторами рабочего дня и более длинных периодов. */
 function live() {
   const en = lang === 'en';
   const { week } = Calc.livePeriods(Calc.minskTime());
@@ -1084,6 +1197,7 @@ function live() {
     <p class="s">${en ? 'Monday to Friday, 10:00–18:00 Minsk time (UTC+3). Daily earnings include allocated bonuses and side jobs. Bars show elapsed working time. The week starts on Monday.' : 'Пн–пт, 10:00–18:00 по Минску (UTC+3). В дневную сумму входят доли премий и подработок. Шкалы показывают долю прошедшего рабочего времени. Неделя начинается в понедельник.'}</p>`;
 }
 
+/** Обновляет суммы и прогресс счётчика без перестроения всей страницы. */
 function tickLive() {
   const clock = Calc.minskTime();
   if (clock.day !== dayOf(reportDate)) return loadReport();

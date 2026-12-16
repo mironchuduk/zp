@@ -1,11 +1,18 @@
+/** @file История курсов НБ РБ и индексы потребительских цен. Курсы адресуются днями UTC, CPI — месяцами. */
+
+/** Идентификаторы НБ РБ и число единиц валюты в котировке. RUB публикуется за сто рублей. */
 const FXID = { USD: 431, EUR: 451, RUB: 456 },
   SC = { USD: 1, EUR: 1, RUB: 100 },
+  /** Превращает календарную дату в целое смещение от 1 января 1970 года. */
   dayOf = (d) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5,
+  /** Форматирует номер суток для параметров startdate и enddate. */
   iso = (d) => new Date(d * 864e5).toISOString().slice(0, 10);
+/** До загрузки отчёта преобразование оставляет суммы в исходных единицах. */
 let fx = () => 1,
   fxUsed = false;
 // Serialize updates for one currency so the ticker and reports share downloads.
 const fxPending = new Map();
+/** Объединяет параллельные запросы одной валюты. Если диапазона не хватило, проверяет обновлённый кеш повторно. */
 async function rateHistory(c, lo, today) {
   const pending = fxPending.get(c);
   if (pending) {
@@ -22,6 +29,13 @@ async function rateHistory(c, lo, today) {
   }
 }
 
+/**
+ * Дополняет сохранённую историю слева и справа, публикуя новый диапазон после проверки ответов.
+ * @param {string} c Код валюты НБ РБ.
+ * @param {number} lo Первый требуемый день UTC.
+ * @param {number} today Последний требуемый день UTC.
+ * @returns {Promise<Object>} Дневные курсы d и включительные границы покрытия lo и hi.
+ */
 async function updateHistory(c, lo, today) {
   const key = 'fx_' + c;
   let ch;
@@ -39,6 +53,7 @@ async function updateHistory(c, lo, today) {
 
   const d = ch?.d || {};
   const chunks = [];
+  /** Делит недостающий диапазон на отрезки допустимой длины для API. */
   function addRange(start, end) {
     for (let a = start; a <= end; a += 360) chunks.push([a, Math.min(a + 359, end)]);
   }
@@ -48,6 +63,7 @@ async function updateHistory(c, lo, today) {
     addRange(ch.hi + 1, today);
     if (lo >= ch.lo && lo <= ch.hi && !d[lo]) addRange(lo, lo);
   }
+  /** Запрашивает один отрезок, приводит котировки к одной единице и проверяет обе границы. */
   async function download([a, b]) {
     const r = await fetch(
       `https://api.nbrb.by/exrates/rates/dynamics/${FXID[c]}?startdate=${iso(a)}&enddate=${iso(b)}`,
@@ -81,6 +97,12 @@ async function updateHistory(c, lo, today) {
   return history;
 }
 
+/**
+ * Строит плотные ряды курсов. Пробелы после первой котировки заполняет последним известным курсом.
+ * @param {string[]} need Нужные валюты без BYN.
+ * @param {number} minD Начало истории в днях UTC.
+ * @returns {Promise<Object>} A содержит массивы по валютам. Позиция дня d равна d − lo.
+ */
 async function fxArr(need, minD) {
   const today = dayOf(new Date()),
     lo = minD,
@@ -104,12 +126,18 @@ async function fxArr(need, minD) {
   );
   return { A, lo, N, lastD };
 }
+/** Исключает базовую валюту из списка сравнений, общего для графиков и таблицы. */
 function quoteCurrencies() {
   return ['BYN', 'USD', 'EUR', 'RUB'].filter((c) => c !== st.cur);
 }
+/** Делит цены двух валют в BYN за один день и получает количество quote за единицу base. */
 function crossRate(byn, base, quote, day) {
   return byn(base, day) / byn(quote, day);
 }
+/**
+ * Подготавливает конвертер для всех валют отчёта и запоминает выбранную базу на момент запроса.
+ * @returns {Promise<Function>} Функция от кода исходной валюты и дня UTC до множителя пересчёта.
+ */
 async function getFx(R) {
   const used = new Set(R.map((r) => r.cur)),
     T0 = st.cur;
@@ -119,22 +147,29 @@ async function getFx(R) {
   const need = [...new Set([...used, T0])].filter((c) => c != 'BYN'),
     minD = Math.min(...R.flatMap((r) => [r.s, r.e, r.pay].filter(Boolean).map(dayOf))),
     { A, lo, N } = await fxArr(need, minD);
+  /** Возвращает цену единицы в BYN, ограничивая позицию доступным диапазоном истории. */
   const byn = (c, d) => (c == 'BYN' ? 1 : A[c][Math.min(Math.max(d - lo, 0), N - 1)]);
+  /** Конвертирует исходную сумму множителем за конкретный день, включая единичный курс внутри одной валюты. */
   return (c, d) => (c == T0 ? 1 : byn(c, d) / byn(T0, d));
 }
+/** Подбирает ширину графика по контейнеру отчёта с поправкой на поля карточки. */
 const CW = () => {
   const w = ($('#main') || {}).clientWidth || 772;
   return Math.max(280, Math.min(2000, w - (w < 600 ? 36 : 52)));
 };
+/** Задаёт начальный индекс цен из годовой ставки в процентах. */
 let cpi = (i) => Math.pow(1 + st.i / 100, i / 12),
   cpiSrc = 'ручная ставка',
   cpiMeta = { src: 'ручная ставка', monthly: false },
   loadedAt = null;
+/** Строит функцию индекса цен из упорядоченных пар [месяц, индекс] и годового темпа за границей ряда. */
 function mkCpi(p, tail) {
   p.sort((a, b) => a[0] - b[0]);
   const f = p[0],
     l = p[p.length - 1],
+    /** Выбирает множитель годового роста из истории или ручной ставки. */
     g = () => 1 + (tail != null ? tail : st.i / 100);
+  /** Между известными точками наращивает цены геометрически, за пределами ряда использует годовой темп. */
   return (i) => {
     if (i <= f[0]) return f[1] / Math.pow(g(), (f[0] - i) / 12);
     if (i >= l[0]) return l[1] * Math.pow(g(), (i - l[0]) / 12);
@@ -145,6 +180,7 @@ function mkCpi(p, tail) {
     return a[1] * Math.pow(b[1] / a[1], (i - a[0]) / (b[0] - a[0]));
   };
 }
+/** Загружает помесячный индекс цен США из FRED. */
 async function fredCpi() {
   const r = await fetch('https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCSL&cosd=2015-01-01');
   if (!r.ok) throw 0;
@@ -158,6 +194,7 @@ async function fredCpi() {
   if (p.length < 12) throw 0;
   return p;
 }
+/** Преобразует альтернативную серию BLS в пары индекса месяца и уровня цен. */
 async function blsCpi() {
   const y = new Date().getFullYear(),
     r = await fetch(
@@ -172,6 +209,7 @@ async function blsCpi() {
   if (p.length < 12) throw 0;
   return p;
 }
+/** Накапливает годовые проценты Всемирного банка в индекс цен с опорными точками в июле. */
 async function wbCpi(cc) {
   const r = await fetch(
     'https://api.worldbank.org/v2/country/' +
@@ -196,6 +234,11 @@ async function wbCpi(cc) {
 const GEN = { USD: 'США', EUR: 'еврозоны', BYN: 'Беларуси', RUB: 'России' },
   CN = { USD: 'США', EUR: 'Еврозона', BYN: 'Беларусь', RUB: 'Россия' },
   WBC = { USD: 'USA', EUR: 'EMU', BYN: 'BLR', RUB: 'RUS' };
+/**
+ * Сразу применяет кеш текущей валюты или ручную ставку и обновляет данные старше семи дней.
+ * @returns {Promise<Object
+ * undefined>} Новый ряд для проверки версии отчёта в refreshReport, если загрузка удалась.
+ */
 async function loadCpi() {
   const c0 = st.cur,
     KEY = 'cpi3_' + c0;
@@ -229,6 +272,7 @@ async function loadCpi() {
     }
   }
 }
+/** Устанавливает функцию CPI, источник и метаданные из одного ряда, отбрасывая неположительные значения. */
 function applyCpi(c) {
   if (c && c.pts) c.pts = c.pts.filter((p) => Number.isFinite(p[1]) && p[1] > 0);
   if (c && c.pts && c.pts.length > 1) {
@@ -241,6 +285,7 @@ function applyCpi(c) {
     cpiSrc = c.src;
     cpiMeta = { src: c.src, t: c.t, monthly, pts: c.pts, last: L[0], tail };
   } else {
+    /** При отсутствии пригодного ряда использует сложный рост по ручной годовой ставке. */
     cpi = (i) => Math.pow(1 + st.i / 100, i / 12);
     cpiSrc = 'ручная ставка ' + st.i + '%';
     cpiMeta = { src: 'ручная ставка', monthly: false };
