@@ -1440,3 +1440,54 @@ svg {
 .bar.highlighted[data-bonus] {
   opacity: .75;
 }
+
+.rate-chart {
+  touch-action: pan-y pinch-zoom;
+  cursor: crosshair;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.rate-brush {
+  fill: var(--ac);
+  fill-opacity: .15;
+  stroke-dasharray: 4 3;
+  stroke: var(--ac);
+}
+.rate-period {
+  color: var(--ink);
+  font-weight: 600;
+}
+.rate-help {
+  margin: 4px 0 14px;
+}
+.rcs .rate-value {
+  margin: 6px 0 0;
+  font-size: clamp(16px, 4.5vw, 22px);
+}
+.rate-tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.rate-tools button {
+  background: var(--dbar);
+  color: var(--ink);
+  border: 0;
+  border-radius: 9px;
+  width: 32px;
+  height: 32px;
+  font-size: 20px;
+  cursor: pointer;
+}
+.rate-tools button:disabled {
+  opacity: .4;
+  cursor: default;
+}
+.rate-grip {
+  fill: var(--card);
+  stroke: var(--ac);
+}
+.rate-hit {
+  pointer-events: visibleFill;
+  cursor: ew-resize;
+}

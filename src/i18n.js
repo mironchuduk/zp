@@ -1,4 +1,6 @@
 const EN0 = [
+    ['Сбросить выделение', 'Reset selection'],
+    ['Проведите по графику, чтобы выбрать период', 'Drag across a chart to select a period'],
     ['Коснитесь ещё раз, чтобы показать', 'Tap again to show'],
     ['Коснитесь ещё раз, чтобы скрыть', 'Tap again to hide'],
     ['График появится после завершения первого месяца.', 'The chart will appear after the first month ends.'],
