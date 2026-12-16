@@ -76,5 +76,5 @@ function cardHint(label) {
   const text = hint[lang === 'en' ? 1 : 0];
   return `<button type="button" class="ni card-hint" aria-label="${esc(label)}" aria-description="${esc(text)}" data-ni="${esc(text)}">i</button>`;
 }
-const card = (ic, l, v, s, c = '') =>
-  `<div class="card" data-cid="${l}"><span class="mc"><button data-mc="-1" aria-label="Карточка назад">‹</button><button data-mc="1" aria-label="Карточка вперёд">›</button><i class="gc" title="Перетащить">⠿</i></span><div class="cap"><span class="ic">${ic}</span>${l}${cardHint(l)}</div><div class="v ${c}">${v}</div><div class="s">${s || ''}</div></div>`;
+const card = (ic, l, v, s, c = '', id = l) =>
+  `<div class="card" data-cid="${id}"><span class="mc"><button data-mc="-1" aria-label="Карточка назад">‹</button><button data-mc="1" aria-label="Карточка вперёд">›</button><i class="gc" title="Перетащить">⠿</i></span><div class="cap"><span class="ic">${ic}</span>${l}${cardHint(l)}</div><div class="v ${c}">${v}</div><div class="s">${s || ''}</div></div>`;

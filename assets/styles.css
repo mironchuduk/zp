@@ -252,6 +252,16 @@ select {
   align-items: center;
   gap: 8px;
 }
+.card[data-cid] > .cap,
+.card[data-cid] > .s {
+  min-height: 2lh;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 390px) {
+  .grid[data-g="cpi"] > .card > .s {
+    min-height: 3lh;
+  }
+}
 .ic {
   min-width: 28px;
   width: auto;
@@ -338,6 +348,10 @@ td {
   padding: 12px 8px;
   text-align: right;
   border-top: 1px solid var(--line);
+}
+[data-b="cpi"] table :is(th, td):last-child {
+  width: 120px;
+  white-space: nowrap;
 }
 th:first-child,
 td:first-child {
