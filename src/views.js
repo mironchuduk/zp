@@ -30,12 +30,12 @@ function incomeParts(m, vis) {
   for (const { k, name } of D.C) {
     if (!vis[k]) continue;
     const color = COL[k % COL.length];
-    const add = (value, label, opacity = 1) => {
-      if (value > 0) parts.push({ value, name, label, color, opacity });
+    const add = (value, label, bonus = false) => {
+      if (value > 0) parts.push({ k, value, name, label, color, opacity: bonus ? 0.4 : 1, bonus });
     };
     add(m.s[k] - m.jobs[k], 'Зарплата');
     add(m.jobs[k], 'Подработка');
-    add(m.p[k], 'Премия', 0.4);
+    add(m.p[k], 'Премия', true);
   }
   return parts;
 }
@@ -79,7 +79,7 @@ function chart(ms, vis, main) {
     const left = x + (bw - bwid) / 2,
       right = left + bwid;
     let a = 0;
-    parts.forEach(({ value, color, opacity }, index) => {
+    parts.forEach(({ k, value, color, opacity, bonus }, index) => {
       const bottom = y(a);
       a += value;
       const top = y(a);
@@ -87,7 +87,7 @@ function chart(ms, vis, main) {
       const gap = index ? Math.min(1.2, (bottom - top) / 3) : 0;
       const radius = index === parts.length - 1 ? Math.min(3, bwid / 2, bottom - top - gap) : 0;
       const bounds = [left, right, top, bottom - gap, radius];
-      g += `<path class="bar" data-plot="${m.idx}-${index}" data-bounds="${bounds}" d="${barPath(bounds)}" fill="${color}" opacity="${opacity}"/>`;
+      g += `<path class="bar" data-company="${k}" data-month="${m.idx}" data-value="${value}"${bonus ? ' data-bonus' : ''} data-plot="${m.idx}-${index}" data-bounds="${bounds}" d="${barPath(bounds)}" fill="${color}" opacity="${opacity}"/>`;
     });
     if (ms.length <= 14 && a > 0)
       g += `<text data-plot="${m.idx}" data-bounds="${x + bw / 2},${y(a) - 6}" x="${x + bw / 2}" y="${y(a) - 6}" text-anchor="middle" style="fill:var(--ink);font-size:11px;font-weight:600;pointer-events:none">${n0(a)}</text>`;
@@ -247,7 +247,10 @@ function incomeLegend(ms) {
       `<button type="button" class="income-key" data-k="${k}" aria-pressed="${!hide.has(k)}" data-ni="${hint}" aria-description="${hint}"><i class="dot" style="background:${COL[k % COL.length]}"></i>${name}</button>`,
     );
   }
-  const bonuses = ms.reduce((sum, m) => sum + m.prT, 0);
+  const bonuses = ms.reduce(
+    (sum, m) => m.p.reduce((total, value, k) => hide.has(k) ? total : total + value, sum),
+    0,
+  );
   if (bonuses) {
     const hint = esc(period + '\nПремии: ' + $$(bonuses));
     items.push(

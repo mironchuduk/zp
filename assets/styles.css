@@ -1430,3 +1430,13 @@ svg {
     transform: translateY(4px);
   }
 }
+
+.bar.dimmed {
+  opacity: .12;
+}
+.bar.highlighted {
+  opacity: 1;
+}
+.bar.highlighted[data-bonus] {
+  opacity: .75;
+}
