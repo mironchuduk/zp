@@ -776,7 +776,11 @@ function renderView() {
   }
   if (view == 'home' && TK === null && !TKbusy) startTicker();
   $('#main').innerHTML = T({ home, cos, years, career, market }[view]());
-  if (view === 'market' && rateSelection && MK) paintRateSelection(rpRange(), rateSelection);
+  if (view === 'market') {
+    for (const plot of document.querySelectorAll('.rate-plot'))
+      plot.addEventListener('touchmove', moveRateTouch, { passive: false });
+    if (rateSelection && MK) paintRateSelection(rpRange(), rateSelection);
+  }
   const p = $('#per');
   if (p) {
     p.value = per;
@@ -849,32 +853,28 @@ function draggedRange(drag, x) {
   const end = rateDay(drag, x);
   return { d1: Math.min(drag.anchor, end), d2: Math.max(drag.anchor, end) };
 }
-/** Запоминает начальную точку нового выделения или противоположную границу при перемещении ручки. */
-document.addEventListener('pointerdown', (e) => {
-  if (e.isPrimary) rateDragged = false;
-  const chart = e.target.closest?.('.rate-chart');
-  if (!chart || !e.isPrimary || e.button !== 0 || rateDrag) return;
+/** Запоминает начальную точку выделения и противоположную границу при движении ручки. */
+function startRateDrag(target, x, y, id, touch = false) {
+  const chart = target.closest?.('.rate-chart');
+  if (!chart || rateDrag) return;
   const { d1, d2 } = rpRange();
   const { left, width } = chart.querySelector('.rate-area').getBoundingClientRect();
-  const edge = e.target.closest('[data-edge]');
-  if (!width || (!edge && e.clientX < left) || d1 >= d2) return;
-  rateDrag = { chart, id: e.pointerId, x: e.clientX, left, width, d1, d2 };
+  const edge = target.closest('[data-edge]');
+  if (!width || (!edge && x < left) || d1 >= d2) return;
+  rateDrag = { chart, id, touch, x, y, left, width, d1, d2 };
   rateDrag.anchor = edge && rateSelection
     ? rateSelection[edge.dataset.edge === 'd1' ? 'd2' : 'd1']
-    : rateDay(rateDrag, e.clientX);
-});
-/** После порога в пять пикселей захватывает указатель и обновляет диапазон и значения всех трёх графиков. */
-document.addEventListener('pointermove', (e) => {
-  const drag = rateDrag;
-  if (!drag || drag.id !== e.pointerId || !drag.chart.isConnected) return;
+    : rateDay(rateDrag, x);
+}
+
+/** Показывает текущие границы и значения курсов до завершения жеста. */
+function previewRateDrag(drag, x) {
   if (!drag.active) {
-    if (Math.abs(e.clientX - drag.x) < 5) return;
-    drag.chart.setPointerCapture(e.pointerId);
     drag.active = true;
     rateDragged = true;
     hideTip();
   }
-  const range = draggedRange(drag, e.clientX);
+  const range = draggedRange(drag, x);
   const { d1: a, d2: b } = range;
   drag.preview = range;
   paintRateSelection(drag, range);
@@ -882,19 +882,75 @@ document.addEventListener('pointermove', (e) => {
   document.querySelectorAll('[data-rate]').forEach((el) => {
     el.innerHTML = rateSummary(el.dataset.rate, a, b);
   });
-});
-/** При перехвате касания браузером сохраняет показанные даты. Escape по-прежнему отменяет жест. */
-function finishRateDrag(e) {
+}
+
+/** Сохраняет непустой диапазон и перерисовывает страницу после завершения жеста. */
+function finishRateDrag(range) {
   const drag = rateDrag;
-  if (!drag || (e.pointerId != null && e.pointerId !== drag.id)) return;
   rateDrag = null;
-  if (!drag.active || !drag.chart.isConnected) return;
-  if (e.type === 'pointerup' || (e.type === 'pointercancel' && e.pointerType === 'touch')) {
-    const range = e.type === 'pointerup' ? draggedRange(drag, e.clientX) : drag.preview;
-    if (range.d1 !== range.d2) rateSelection = range;
-  }
+  if (!drag?.active || !drag.chart.isConnected) return;
+  if (range && range.d1 !== range.d2) rateSelection = range;
   draw();
 }
+
+document.addEventListener('pointerdown', (e) => {
+  if (!e.isPrimary || e.pointerType === 'touch') return;
+  rateDragged = false;
+  if (e.button === 0) startRateDrag(e.target, e.clientX, e.clientY, e.pointerId);
+});
+document.addEventListener('pointermove', (e) => {
+  const drag = rateDrag;
+  if (!drag || drag.touch || drag.id !== e.pointerId || !drag.chart.isConnected) return;
+  if (!drag.active) {
+    if (Math.abs(e.clientX - drag.x) < 5) return;
+    drag.chart.setPointerCapture(e.pointerId);
+  }
+  previewRateDrag(drag, e.clientX);
+});
+/** Завершает жест мыши или пера. Сенсорный жест обрабатывается событиями Touch Events. */
+function finishRatePointer(e) {
+  const drag = rateDrag;
+  if (drag && !drag.touch && drag.id === e.pointerId)
+    finishRateDrag(e.type === 'pointerup' ? draggedRange(drag, e.clientX) : null);
+}
+
+document.addEventListener('touchstart', (e) => {
+  if (e.touches.length !== 1) {
+    if (rateDrag?.touch) finishRateDrag(rateDrag.preview);
+    return;
+  }
+  rateDragged = false;
+  const t = e.changedTouches[0];
+  startRateDrag(e.target, t.clientX, t.clientY, t.identifier, true);
+}, { passive: true });
+
+/** Определяет направление до первого выделения. После выбора диапазона блокирует прокрутку до отпускания пальца. */
+function moveRateTouch(e) {
+  const drag = rateDrag;
+  const t = e.touches[0];
+  if (!drag?.touch || e.touches.length !== 1 || t.identifier !== drag.id) return;
+  if (!drag.active) {
+    const dx = Math.abs(t.clientX - drag.x);
+    const dy = Math.abs(t.clientY - drag.y);
+    if (!e.cancelable || (dy >= 5 && dy >= dx)) {
+      rateDrag = null;
+      return;
+    }
+    if (dx < 5 || dx <= dy) return;
+  }
+  if (e.cancelable) e.preventDefault();
+  previewRateDrag(drag, t.clientX);
+}
+
+/** При системной отмене касания сохраняет последний показанный диапазон. */
+function finishRateTouch(e) {
+  const drag = rateDrag;
+  if (!drag?.touch) return;
+  const t = Array.from(e.changedTouches).find((touch) => touch.identifier === drag.id);
+  if (t) finishRateDrag(e.type === 'touchend' ? draggedRange(drag, t.clientX) : drag.preview);
+}
+document.addEventListener('touchend', finishRateTouch);
+document.addEventListener('touchcancel', finishRateTouch);
 /** Возвращает расчёт к периоду, выбранному кнопками над графиками. */
 function resetRateSelection() {
   rateSelection = null;
@@ -912,15 +968,15 @@ document.addEventListener('click', (e) => {
   }
   resetRateSelection();
 });
-document.addEventListener('pointerup', finishRateDrag);
-document.addEventListener('pointercancel', finishRateDrag);
+document.addEventListener('pointerup', finishRatePointer);
+document.addEventListener('pointercancel', finishRatePointer);
 /** В разделе курсов Escape отменяет текущее движение либо снимает готовое выделение. */
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || e.repeat || e.defaultPrevented || view !== 'market') return;
-  if (rateDrag) finishRateDrag(e);
+  if (rateDrag) finishRateDrag();
   else if (rateSelection) resetRateSelection();
 });
-if (typeof window !== 'undefined') addEventListener('blur', finishRateDrag);
+if (typeof window !== 'undefined') addEventListener('blur', () => finishRateDrag(rateDrag?.touch ? rateDrag.preview : null));
 /** Показывает содержимое data-tip у курсора или касания и связывает его с отметкой на графике. */
 function showTip(el, cx, cy, touch) {
   if (rateDrag?.active) return;
