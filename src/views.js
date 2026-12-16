@@ -792,7 +792,8 @@ if (typeof window != 'undefined') {
 let MK = null,
   MKerr = null,
   MKbusy = false,
-  rp = 'all';
+  rp = 'all',
+  rateSelection = null;
 const mi = (i) => MN[i % 12] + ' ' + Math.floor(i / 12),
   dstr = (d) => dt(new Date(d * 864e5 + 432e5)),
   lastLbl = () =>
@@ -889,14 +890,23 @@ function rpRange() {
     d1 = MK.lo;
     d2 = today;
   } else if (rp == '12') {
-    d1 = today - 365;
+    d1 = Math.max(MK.lo, today - 365);
     d2 = today;
   } else {
     const y = +rp;
     d1 = Math.max(dayOf(new Date(y, 0, 1)) - 1, MK.lo);
     d2 = Math.min(dayOf(new Date(y, 11, 31)), today);
   }
+  if (rateSelection && rateSelection.d1 >= d1 && rateSelection.d2 <= d2)
+    return { ...rateSelection, ys };
   return { d1, d2, ys };
+}
+function rateSummary(c, start, end) {
+  const a = unitsUsd(c, start), b = unitsUsd(c, end);
+  return `${rateFormat(a)} → ${rateFormat(b)} <span class="s">${pc(b / a - 1)}</span>`;
+}
+function rateFormat(v) {
+  return (v < 10 ? v.toFixed(3) : v < 100 ? v.toFixed(2) : v.toFixed(1)).replace('.', DS());
 }
 function rateChart(c, d1, d2, col) {
   const W = Math.max(300, Math.min(560, CW())),
@@ -916,33 +926,29 @@ function rateChart(c, d1, d2, col) {
   mx += pad;
   const x = (d) => pl + ((d - d1) / (d2 - d1 || 1)) * (W - pl - 8),
     y = (v) => pt + (H - pt - pb) * (1 - (v - mn) / (mx - mn)),
-    f = (v) => (v < 10 ? v.toFixed(3) : v < 100 ? v.toFixed(2) : v.toFixed(1)).replace('.', DS());
+    f = rateFormat;
   let g = '';
   for (let t = 0; t <= 3; t++) {
     const v = mn + ((mx - mn) * t) / 3;
     g += `<line x1="${pl}" x2="${W}" y1="${y(v)}" y2="${y(v)}" style="stroke:var(--line)"/><text x="${pl - 6}" y="${y(v) + 4}" text-anchor="end">${f(v)}</text>`;
   }
-  for (let t = 0; t <= 3; t++) {
-    const d = Math.round(d1 + ((d2 - d1) * t) / 3),
+  const ticks = Math.min(3, d2 - d1);
+  for (let t = 0; t <= ticks; t++) {
+    const d = Math.round(d1 + ((d2 - d1) * t) / (ticks || 1)),
       dd = new Date(d * 864e5 + 432e5);
-    g += `<text x="${x(d)}" y="${H - 5}" text-anchor="${t == 0 ? 'start' : t == 3 ? 'end' : 'middle'}">${n > 400 ? MN[dd.getMonth()] + ' ' + String(dd.getFullYear()).slice(2) : dd.getDate() + ' ' + MN[dd.getMonth()]}</text>`;
+    g += `<text x="${x(d)}" y="${H - 5}" text-anchor="${t == 0 ? 'start' : t == ticks ? 'end' : 'middle'}">${n > 400 ? MN[dd.getMonth()] + ' ' + String(dd.getFullYear()).slice(2) : dd.getDate() + ' ' + MN[dd.getMonth()]}</text>`;
   }
   g += `<polyline fill="none" stroke="${col}" stroke-width="2.2" stroke-linejoin="round" points="${P.map((p) => x(p[0]) + ',' + y(p[1])).join(' ')}"/>`;
   const bw = (W - pl - 8) / P.length;
   P.forEach((p) => {
     g += `<rect data-m="1" data-hy="${y(p[1])}" data-hc="${col}" data-tip="${qt(`<b>${dstr(p[0])}</b><br>1 $ = ${f(p[1])} ${c}`)}" x="${x(p[0]) - bw / 2}" y="0" width="${bw}" height="${H - pb}" fill="transparent"/>`;
   });
-  return {
-    svg: `<svg viewBox="0 0 ${W} ${H}" width="100%">${g}</svg>`,
-    a: P[0][1],
-    b: P[P.length - 1][1],
-    f,
-  };
+  return `<svg class="rate-chart" viewBox="0 0 ${W} ${H}" width="100%">${g}<svg x="${pl}" y="${pt}" width="${W - pl - 8}" height="${H - pt - pb}" pointer-events="none"><rect class="rate-area" width="100%" height="100%" fill="none"/><rect class="rate-brush" width="0" height="100%"/></svg></svg>`;
 }
 function fxLineBlock() {
   const { d1, d2, ys } = rpRange(),
     seg = [['all', 'Вся карьера'], ['12', '12 месяцев'], ...ys.map((y) => [String(y), String(y)])]
-      .map(([k, t]) => `<button class="${k == rp ? 'on' : ''}" data-rp="${k}">${t}</button>`)
+      .map(([k, t]) => `<button class="${!rateSelection && k == rp ? 'on' : ''}" data-rp="${k}">${t}</button>`)
       .join('');
   const cs = [
     ['BYN', COL[0]],
@@ -950,11 +956,14 @@ function fxLineBlock() {
     ['RUB', COL[2]],
   ]
     .map(([c, col]) => {
-      const r = rateChart(c, d1, d2, col);
-      return `<div><div class="cap"><i class="dot" style="background:${col}"></i>1 $ = ${c}</div><div class="v" style="font-size:22px;margin:6px 0 0">${r.f(r.b)} <span class="s">${pc(r.b / r.a - 1)}</span></div>${r.svg}</div>`;
+      const value = rateSelection ? rateSummary(c, d1, d2)
+        : `${rateFormat(unitsUsd(c, d2))} <span class="s">${pc(unitsUsd(c, d2) / unitsUsd(c, d1) - 1)}</span>`;
+      return `<div><div class="cap"><i class="dot" style="background:${col}"></i>1 $ = ${c}</div><div class="v rate-value" data-rate="${c}">${value}</div>${rateChart(c, d1, d2, col)}</div>`;
     })
     .join('');
-  return `<div class="card big"><div class="cap">Динамика курса: сколько стоит 1 доллар${ni('Официальные курсы НБ РБ: сколько единиц валюты стоит 1 доллар. Период выбирается кнопками.')}</div><div class="seg" style="margin:12px 0">${seg}</div><div class="rcs">${cs}</div></div>`;
+  return `<div class="card big"><div class="cap">Динамика курса: сколько стоит 1 доллар${ni('Официальные курсы НБ РБ: сколько единиц валюты стоит 1 доллар. Период выбирается кнопками.')}</div><div class="seg" style="margin:12px 0">${seg}${rateSelection ? '<button data-rp="' + rp + '">Сбросить выделение</button>' : ''}</div>
+  <div class="s rate-period">${dstr(d1)} — ${dstr(d2)}</div>
+  <div class="s rate-help">Проведите по графику, чтобы выбрать период</div><div class="rcs">${cs}</div></div>`;
 }
 function fxChgBlock() {
   const { d1, d2 } = rpRange(),

@@ -666,6 +666,7 @@ function draw() {
   updateLayoutTools();
 }
 function renderView() {
+  rateDrag = null;
   hidePop();
   hideTip();
   document.querySelectorAll('nav a').forEach((a) => (a.className = a.dataset.v == view ? 'on' : ''));
@@ -742,7 +743,59 @@ function mark(el) {
   el.classList.add('act');
   curHit = el;
 }
+let rateDrag = null;
+function rateDay(drag, x) {
+  const fraction = Math.max(0, Math.min(1, (x - drag.left) / drag.width));
+  return drag.d1 + Math.round(fraction * (drag.d2 - drag.d1));
+}
+document.addEventListener('pointerdown', (e) => {
+  const chart = e.target.closest?.('.rate-chart');
+  if (!chart || !e.isPrimary || e.button !== 0 || rateDrag) return;
+  const { d1, d2 } = rpRange();
+  const { left, width } = chart.querySelector('.rate-area').getBoundingClientRect();
+  if (!width || e.clientX < left || d1 >= d2) return;
+  rateDrag = { chart, id: e.pointerId, x: e.clientX, left, width, d1, d2 };
+});
+document.addEventListener('pointermove', (e) => {
+  const drag = rateDrag;
+  if (!drag || drag.id !== e.pointerId || !drag.chart.isConnected) return;
+  if (!drag.active) {
+    if (Math.abs(e.clientX - drag.x) < 5) return;
+    drag.chart.setPointerCapture(e.pointerId);
+    drag.active = true;
+    hideTip();
+  }
+  const a = rateDay(drag, Math.min(drag.x, e.clientX));
+  const b = rateDay(drag, Math.max(drag.x, e.clientX));
+  const span = drag.d2 - drag.d1;
+  document.querySelectorAll('.rate-brush').forEach((rect) => {
+    rect.setAttribute('x', (100 * (a - drag.d1)) / span + '%');
+    rect.setAttribute('width', (100 * (b - a)) / span + '%');
+  });
+  $('.rate-period').textContent = dstr(a) + ' — ' + dstr(b);
+  document.querySelectorAll('[data-rate]').forEach((el) => {
+    el.innerHTML = rateSummary(el.dataset.rate, a, b);
+  });
+});
+function finishRateDrag(e) {
+  const drag = rateDrag;
+  if (!drag || (e.pointerId != null && e.pointerId !== drag.id)) return;
+  rateDrag = null;
+  if (!drag.active || !drag.chart.isConnected) return;
+  if (e.type === 'pointerup') {
+    const a = rateDay(drag, drag.x), b = rateDay(drag, e.clientX);
+    if (a !== b) rateSelection = { d1: Math.min(a, b), d2: Math.max(a, b) };
+  }
+  draw();
+}
+document.addEventListener('pointerup', finishRateDrag);
+document.addEventListener('pointercancel', finishRateDrag);
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') finishRateDrag(e);
+});
+if (typeof window !== 'undefined') addEventListener('blur', finishRateDrag);
 function showTip(el, cx, cy, touch) {
+  if (rateDrag?.active) return;
   tip.innerHTML = el.dataset.tip;
   tip.style.display = 'block';
   const w = tip.offsetWidth || 180,
@@ -1061,6 +1114,7 @@ document.addEventListener('click', (e) => {
     cpp[q[0]] = q[1];
     draw();
   } else if (rb) {
+    rateSelection = null;
     rp = rb.dataset.rp;
     draw();
   } else if (pb) {

@@ -1440,3 +1440,26 @@ svg {
 .bar.highlighted[data-bonus] {
   opacity: .75;
 }
+
+.rate-chart {
+  touch-action: pan-y pinch-zoom;
+  cursor: crosshair;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.rate-brush {
+  fill: var(--ac);
+  fill-opacity: .15;
+  stroke: var(--ac);
+}
+.rate-period {
+  color: var(--ink);
+  font-weight: 600;
+}
+.rate-help {
+  margin: 4px 0 14px;
+}
+.rcs .rate-value {
+  margin: 6px 0 0;
+  font-size: clamp(16px, 4.5vw, 22px);
+}
