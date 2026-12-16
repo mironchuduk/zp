@@ -13,8 +13,9 @@ test('Локальные ресурсы доступны при публикац
   for (const [, url] of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
     if (/^(https?:|data:|#)/.test(url)) continue;
     assert.ok(!url.startsWith('/'), url);
-    const file = path.join(root, url);
+    const [pathname] = url.split(/[?#]/);
+    const file = path.join(root, pathname);
     assert.ok(fs.statSync(file).isFile(), url);
-    if (url.endsWith('.js')) new vm.Script(fs.readFileSync(file, 'utf8'), { filename: url });
+    if (pathname.endsWith('.js')) new vm.Script(fs.readFileSync(file, 'utf8'), { filename: url });
   }
 });
