@@ -746,6 +746,10 @@ const cardOrder = () =>
         o = JSON.parse(localStorage['oc_' + g.dataset.g] || '[]');
       } catch (e) {}
       if (!o.length) return;
+      if (g.dataset.g === 'cpi') {
+        const oldLabels = ['Последний год с данными', 'За последние 12 мес.', 'Latest year with data', 'Last 12 mo.'];
+        o = o.map((id) => oldLabels.includes(id) ? 'cpi-recent' : id);
+      }
       const ix = (c) => {
         const i = o.indexOf(c.dataset.cid);
         return i < 0 ? 99 : i;
@@ -833,14 +837,12 @@ function cpiBlock() {
     rows = [];
   for (let y = cy; y >= fy; y--)
     rows.push({ y, ...yInfl(y), cum: cpi(Math.min(y * 12 + 11, D.cur)) / cpi(S) - 1 });
+  const recent = (title, value, note) => card('↻', title, pc(value), note, '', 'cpi-recent');
   const rec = cpiMeta.monthly
-    ? card('↻', 'За последние 12 мес.', pc(cpi(E) / cpi(E - 12) - 1), 'до ' + mi(E))
-    : card(
-        '↻',
-        'Последний год с данными',
-        pc(yInfl(Math.floor(cpiMeta.last / 12)).v),
-        'за ' + lastLbl() || '',
-      );
+    ? recent('За 12 месяцев', cpi(E) / cpi(E - 12) - 1, 'до ' + mi(E))
+    : cpiMeta.pts
+      ? recent('За ' + lastLbl(), yInfl(Math.floor(cpiMeta.last / 12)).v, 'официальные данные')
+      : recent('За 12 месяцев', st.i / 100, 'ручная ставка');
   return `<div class="card big"><div class="cap">Инфляция ${GEN[st.cur]} (CPI)${ni('Годовая инфляция по среднему индексу цен за год. «Оценка» значит, что официальных данных за период ещё нет и продлена ставка последнего известного года. Накопленная считается с начала вашей карьеры.')}</div>
  <div class="grid" data-g="cpi" style="margin:12px 0">${card('Ø', 'Средняя за карьеру', pc(avg), 'в год, по данным до ' + lastLbl())}${card('∑', 'Накопленная за карьеру', pc(ratio - 1), 'цены ×' + n2(ratio))}${rec}${card('◷', 'Свежесть данных', lastLbl(), cpiMeta.src)}</div>
  <table><tr><th>Год</th><th>Инфляция за год</th><th>Накопленная с начала карьеры</th><th>Данные</th></tr>${rows.map((x) => `<tr><td><b>${x.y}</b></td><td>${pc(x.v)}</td><td>${pc(x.cum)}</td><td class="s">${x.note || 'официальные'}</td></tr>`).join('')}</table></div>`;
