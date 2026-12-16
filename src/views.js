@@ -30,12 +30,12 @@ function incomeParts(m, vis) {
   for (const { k, name } of D.C) {
     if (!vis[k]) continue;
     const color = COL[k % COL.length];
-    const add = (value, label, opacity = 1) => {
-      if (value > 0) parts.push({ value, name, label, color, opacity });
+    const add = (value, label, bonus = false) => {
+      if (value > 0) parts.push({ k, value, name, label, color, opacity: bonus ? 0.4 : 1, bonus });
     };
     add(m.s[k] - m.jobs[k], 'Зарплата');
     add(m.jobs[k], 'Подработка');
-    add(m.p[k], 'Премия', 0.4);
+    add(m.p[k], 'Премия', true);
   }
   return parts;
 }
@@ -79,7 +79,7 @@ function chart(ms, vis, main) {
     const left = x + (bw - bwid) / 2,
       right = left + bwid;
     let a = 0;
-    parts.forEach(({ value, color, opacity }, index) => {
+    parts.forEach(({ k, value, color, opacity, bonus }, index) => {
       const bottom = y(a);
       a += value;
       const top = y(a);
@@ -87,7 +87,7 @@ function chart(ms, vis, main) {
       const gap = index ? Math.min(1.2, (bottom - top) / 3) : 0;
       const radius = index === parts.length - 1 ? Math.min(3, bwid / 2, bottom - top - gap) : 0;
       const bounds = [left, right, top, bottom - gap, radius];
-      g += `<path class="bar" data-plot="${m.idx}-${index}" data-bounds="${bounds}" d="${barPath(bounds)}" fill="${color}" opacity="${opacity}"/>`;
+      g += `<path class="bar" data-company="${k}" data-month="${m.idx}" data-value="${value}"${bonus ? ' data-bonus' : ''} data-plot="${m.idx}-${index}" data-bounds="${bounds}" d="${barPath(bounds)}" fill="${color}" opacity="${opacity}"/>`;
     });
     if (ms.length <= 14 && a > 0)
       g += `<text data-plot="${m.idx}" data-bounds="${x + bw / 2},${y(a) - 6}" x="${x + bw / 2}" y="${y(a) - 6}" text-anchor="middle" style="fill:var(--ink);font-size:11px;font-weight:600;pointer-events:none">${n0(a)}</text>`;
@@ -234,6 +234,31 @@ function growthBlock() {
  <div class="grid" data-g="growth" style="margin:12px 0">${card('%', 'Реальный рост, 12 мес.', pc(l.r), 'номинально ' + pc(l.g), gc(l.r))}${card('↗', 'Среднегодовой рост', pc(D.cagrR), 'номинально ' + pc(D.cagr), gc(D.cagrR))}${ytd ? card('△', `${cy} к ${cy - 1}, тот же период`, pc(ytd.rg), sg(ytd.d) + ' · номинально ' + pc(ytd.g), gc(ytd.rg)) : ''}</div>
  ${R2.length ? `<div style="overflow-x:auto"><table><tr><th>Период</th><th>Доход</th><th>Сравнение с</th><th>Доход</th><th>Изменение</th><th>Изменение, %</th><th>С учётом инфляции</th></tr>${R2.map((x) => `<tr><td><b>${x.lab}</b></td><td>${$$(x.c)}</td><td>${x.pl}</td><td>${$$(x.p)}</td><td class="${gc(x.d)}">${sg(x.d)}</td><td class="${gc(x.g)}">${pc(x.g)}</td><td class="${gc(x.rg)}">${pc(x.rg)} <span class="s">(${sg(x.dr)})</span></td></tr>`).join('')}</table></div>` : '<div class="s">Для сравнения нужен хотя бы год данных.</div>'}</div>`;
 }
+function incomeLegend(ms) {
+  if (!ms.length) return '';
+  const period = mname(ms[0]) + (ms.length > 1 ? ' — ' + mname(ms[ms.length - 1]) : '');
+  const items = [];
+  for (const { k, name } of D.C) {
+    const total = ms.reduce((sum, m) => sum + m.s[k] + m.p[k], 0);
+    if (!total) continue;
+    const bonus = ms.reduce((sum, m) => sum + m.p[k], 0);
+    const hint = esc(period + '\nИтого: ' + $$(total) + (bonus ? '\nв т.ч. премии ' + $$(bonus) : ''));
+    items.push(
+      `<button type="button" class="income-key" data-k="${k}" aria-pressed="${!hide.has(k)}" data-ni="${hint}" aria-description="${hint}"><i class="dot" style="background:${COL[k % COL.length]}"></i>${name}</button>`,
+    );
+  }
+  const bonuses = ms.reduce(
+    (sum, m) => m.p.reduce((total, value, k) => hide.has(k) ? total : total + value, sum),
+    0,
+  );
+  if (bonuses) {
+    const hint = esc(period + '\nПремии: ' + $$(bonuses));
+    items.push(
+      `<button type="button" class="income-key" data-ni="${hint}" aria-description="${hint}"><i class="dot" style="background:#aaa;opacity:.5"></i>премии (светлее)</button>`,
+    );
+  }
+  return items.join('');
+}
 function home() {
   const l = D.l12,
     A = D.all,
@@ -261,8 +286,6 @@ function home() {
         : per == 'all'
           ? A
           : D.ys.find((s) => s.y == +per) || l;
-  const act = D.C.filter((c) => ms.some((x) => x.s[c.k] + x.p[c.k] > 0)),
-    hasP = ms.some((x) => x.prT > 0);
   const hs = (lab, v, al) =>
     `<div class="hs"><span class="cap">${lab}</span><b>${v}</b><small>${al}</small></div>`;
   const L = [],
@@ -293,7 +316,7 @@ function home() {
   while (rb < Mx.length - 1 && Mx[rb + 1].tot >= th) rb++;
   const html = `<h2>Обзор</h2>${B('hero', `<div class="hero"><div class="seg">${o}${now ? '<span class="s" style="margin-left:10px">без премий</span>' : ''}</div><div class="hr">${hs('в час', n2(S.hr) + '\u00a0' + sym(), now ? '12 мес.: ' + n2(l.hr) : 'сейчас: ' + n2(D.rateNow))}${hs('в день', $$(dv(S.am)), now ? '12 мес.: ' + $$(dv(l.am)) : 'сейчас: ' + $$(dv(D.salNow)))}${hs('в месяц', $$(S.am), now ? '12 мес.: ' + $$(l.am) : 'сейчас: ' + $$(D.salNow))}${hs('в год', $$(S.ay), now ? '12 мес.: ' + $$(l.ay) : 'сейчас: ' + $$(D.salNow * 12))}</div></div>`)}${B('kpi', `<div class="grid" data-g="kpi">${card('⌛', 'Общий стаж', expStr(A.mo), 'с ' + mname(D.M[0]))}${card('∑', 'Всего', $$(A.t), 'за ' + fm(A.mo) + ' мес. работы')}${card(sym(), 'Сейчас', $$(D.salNow), 'в месяц, ставка ' + n2(D.rateNow) + ' ' + sym() + '/ч')}${card('★', 'Самый долгий стаж', D.longest.name, fm(D.longest.mo) + ' мес.')}${card('◎', 'Принесла больше всего', bestC.name, $$(bestC.t) + ' · ' + pct(bestC.share))}${card('↑', 'Максимальная зарплата', mxs ? $$(mxs.v) : '—', mxs ? mxs.c + ', ' + mname(mxs.m) : 'пока нет полного месяца')}${card('▲', 'Рекорд месяца', $$(D.rec.tot), ra == rb ? mname(D.rec) : mname(D.M[ra]) + ' — ' + mname(D.M[rb]) + ' · ' + (rb - ra + 1) + ' мес. подряд')}${card('◆', 'Лучший год', String(bestY.y), $$(bestY.t))}</div>`)}${B(
     'month',
-    `<div class="card big"><div class="cap">Доход по месяцам</div><div class="leg" style="margin:8px 0">${act.map((c) => `<span data-k="${c.k}" style="opacity:${hide.has(c.k) ? 0.4 : 1}"><i class="dot" style="background:${COL[c.k % 6]}"></i>${c.name}</span>`).join('')}${hasP ? `<span style="cursor:default"><i class="dot" style="background:#aaa;opacity:.5"></i>премии (светлее)</span>` : ''}</div>${chart(
+    `<div class="card big"><div class="cap">Доход по месяцам</div><div class="leg" style="margin:8px 0">${incomeLegend(ms)}</div>${chart(
       ms,
       D.C.map((_, k) => !hide.has(k)),
       true,

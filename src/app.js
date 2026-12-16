@@ -1,34 +1,73 @@
 let updTime = null;
 const pop = $('#pop');
 let popFor = null;
+function highlightIncome(key) {
+  const svg = $('svg[data-income="main"]');
+  if (!svg) return;
+  const active = key && key.getAttribute('aria-pressed') !== 'false';
+  const amounts = new Map();
+  for (const bar of svg.querySelectorAll('.bar')) {
+    const { company, month, value } = bar.dataset;
+    const match = key?.dataset.k != null ? company === key.dataset.k : bar.hasAttribute('data-bonus');
+    bar.classList.toggle('dimmed', !!active && !match);
+    bar.classList.toggle('highlighted', !!active && match);
+    if (match) amounts.set(month, (amounts.get(month) || 0) + Number(value));
+  }
+  // Leave the animated totals intact while showing the selected category.
+  svg.querySelectorAll('.category-label').forEach((node) => node.remove());
+  for (const label of svg.querySelectorAll('text[data-plot]')) {
+    label.style.visibility = active ? 'hidden' : '';
+    const amount = amounts.get(label.dataset.plot);
+    if (!active || !amount) continue;
+    const copy = label.cloneNode(false);
+    copy.removeAttribute('data-plot');
+    copy.classList.add('category-label');
+    copy.style.visibility = '';
+    copy.textContent = n0(amount);
+    label.after(copy);
+  }
+}
 function showPop(el, pin) {
+  const legend = el.matches('.income-key');
+  if (legend || pop.classList.contains('income-summary')) highlightIncome(legend ? el : null);
+  pop.classList.toggle('income-summary', legend);
   pop.textContent = el.dataset.ni;
+  if (pin && el.matches('.income-key[data-k]')) {
+    pop.textContent += '\n' + T(hide.has(+el.dataset.k) ? 'Коснитесь ещё раз, чтобы показать' : 'Коснитесь ещё раз, чтобы скрыть');
+  }
   pop.style.display = 'block';
   const r = el.getBoundingClientRect(),
     w = pop.offsetWidth,
     h = pop.offsetHeight,
     x = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), innerWidth - w - 8);
-  let y = r.bottom + 8;
+  let y = legend && r.top >= h + 16 ? r.top - h - 8 : r.bottom + 8;
   if (y + h > innerHeight - 8) y = Math.max(8, r.top - h - 8);
   pop.style.left = x + 'px';
   pop.style.top = y + 'px';
   popFor = pin ? el : null;
 }
+const touchLegendClick = (e) =>
+  e.pointerType === 'touch' || (e.detail > 0 && matchMedia('(hover:none)').matches);
 const hidePop = () => {
+  if (pop.classList.contains('income-summary')) {
+    highlightIncome(null);
+    pop.classList.remove('income-summary');
+  }
   pop.style.display = 'none';
   popFor = null;
 };
 document.addEventListener('click', (e) => {
   const n = e.target.closest && e.target.closest('[data-ni]');
+  if (n?.matches('.income-key[data-k]') && !touchLegendClick(e)) return hidePop();
   if (n) {
     popFor === n ? hidePop() : showPop(n, true);
   } else hidePop();
 });
 document.addEventListener('focusin', (e) => {
-  if (e.target.matches('.card-hint:focus-visible')) showPop(e.target, false);
+  if (e.target.matches(':is(.card-hint, .income-key):focus-visible')) showPop(e.target, false);
 });
 document.addEventListener('focusout', (e) => {
-  if (e.target.matches('.card-hint')) hidePop();
+  if (e.target.matches('.card-hint, .income-key')) hidePop();
 });
 document.addEventListener('mouseover', (e) => {
   const n = e.target.closest && e.target.closest('[data-ni]');
@@ -1015,7 +1054,8 @@ document.addEventListener('click', (e) => {
     pb = t.closest('[data-p]'),
     rb = t.closest('[data-rp]'),
     cb = t.closest('[data-cp]');
-  if (t.closest('[data-ni]')) return;
+  // On touch, the first tap pins the amount and a second tap toggles the series.
+  if (t.closest('[data-ni]') && (!k || popFor === k)) return;
   if (cb) {
     const q = cb.dataset.cp.split(':');
     cpp[q[0]] = q[1];
