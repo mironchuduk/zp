@@ -1,5 +1,29 @@
+/** @file Вычислительное ядро. Одинаковые функции доступны как window.Calc в браузере и через require в тестах. */
+
+/**
+ * Нормализованная запись дохода. Границы периода включительны.
+ * @typedef {Object} IncomeRow
+ * @property {string} c Компания.
+ * @property {boolean} p Признак премии.
+ * @property {boolean} gig Признак подработки.
+ * @property {Date} s Начало периода.
+ * @property {Date
+ * null} e Конец периода или открытый договор.
+ * @property {Date
+ * null} pay Дата выплаты для выбора курса.
+ * @property {string} cur Валюта записи.
+ * @property {number} a Оклад за месяц либо полная сумма премии или подработки.
+ * @property {number
+ * string} [hours] Часы почасовой работы.
+ * @property {number
+ * string} [rate] Ставка за час.
+ */
+
+/** Изолирует внутренние преобразования дат и публикует только операции из api. */
 (function (root) {
+  /** Кодирует месяц как год × 12 + номер месяца от нуля. Разность индексов даёт число месяцев. */
   const ms = (d) => d.getFullYear() * 12 + d.getMonth();
+  /** Разбирает CSV посимвольно, чтобы сохранить запятые, переносы строк и удвоенные кавычки внутри полей. */
   function parseCSV(t) {
     const r = [];
     let row = [],
@@ -32,6 +56,7 @@
     }
     return r;
   }
+  /** Читает ДД.ММ.ГГГГ или YYYY-MM-DD. Пустая дата даёт null, невозможная — undefined. */
   function pd(s) {
     s = (s || '').trim();
     if (!s) return null;
@@ -42,11 +67,13 @@
     const date = new Date(y, m - 1, d);
     if (date.getFullYear() === y && date.getMonth() === m - 1 && date.getDate() === d) return date;
   }
+  /** Убирает пробелы и знак доллара. Группы из трёх цифр после запятых трактует как разряды. */
   function pn(s) {
     s = (s || '').replace(/[\s\u00a0$]/g, '');
     if (/^\d{1,3}(,\d{3})+$/.test(s)) s = s.replace(/,/g, '');
     return s ? Number(s.replace(',', '.')) : NaN;
   }
+  /** Сводит символы валют и старые коды к четырём обозначениям приложения. */
   const CUR = {
     USD: 'USD',
     $: 'USD',
@@ -58,9 +85,16 @@
     RUR: 'RUB',
     '₽': 'RUB',
   };
+  /**
+   * Проверяет CSV до расчёта. Для почасовой подработки сверяет сумму с произведением часов и ставки.
+   * @param {string} csv Текст с заголовком и запятыми между полями.
+   * @returns {IncomeRow[]} Записи с датами без времени и едиными кодами валют.
+   * @throws {Error} Если таблица пуста или строка не проходит проверку.
+   */
   function rows(csv) {
     const T = parseCSV(csv.replace(/^\uFEFF/, '')),
       h = (T[0] || []).map((x) => x.trim().toLowerCase()),
+      /** Ищет столбец по началу заголовка и при отсутствии использует запасную позицию. */
       ix = (n, d) => {
         const i = h.findIndex((x) => x == n || x.startsWith(n));
         return i < 0 ? d : i;
@@ -117,7 +151,14 @@
     return out;
   }
   // Номер дня UTC, 0 = четверг 01.01.1970.
+  /** Определяет будний день по номеру суток с 01.01.1970, в том числе для отрицательных номеров. */
   const weekday = (d) => (((d + 3) % 7) + 7) % 7 < 5;
+  /**
+   * Считает понедельники–пятницы на отрезке [a, b]. Полные недели обрабатывает за один шаг.
+   * @param {number} a Первый день UTC включительно.
+   * @param {number} b Последний день UTC включительно.
+   * @returns {number} Ноль для обратного интервала.
+   */
   function workdays(a, b) {
     if (!(b >= a)) return 0;
     const weeks = Math.floor((b - a + 1) / 7);
@@ -125,10 +166,25 @@
     for (let d = a + weeks * 7; d <= b; d++) if (weekday(d)) count++;
     return count;
   }
+  /** Отсекает будущие записи, оставляя весь сегодняшний календарный день. */
   function started(rows, now = new Date()) {
     const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
     return rows.filter((r) => r.s < end);
   }
+  /**
+   * Строит отчёт из начислений по дням. Оклады задают рабочие дни для распределения премий.
+   * Подработки добавляются после премий. Пересекающиеся дни учитываются в общем стаже один раз.
+   * @param {IncomeRow[]} R Строки CSV или результат преобразования записей API в toRow.
+   * @param {Object} o Параметры расчёта.
+   * @param {Date} [o.now] Дата среза. По умолчанию используется текущая дата.
+   * @param {number} o.hours Норма часов за полный рабочий месяц.
+   * @param {number} o.infl Запасная годовая инфляция в долях единицы.
+   * @param {Function} [o.fx] Множитель для пары (валюта записи, номер дня UTC).
+   * @param {Function} [o.cpi] Индекс цен по абсолютному индексу месяца.
+   * @returns {Object
+   * null} M — месяцы, C — компании, ys — годы. Без начавшихся записей возвращает null.
+   * @throws {RangeError} Если норма часов не является конечным положительным числом.
+   */
   function compute(R, o) {
     R = started(R, o.now);
     if (!R.length) return null;
@@ -137,14 +193,19 @@
       cur = ms(now),
       H = o.hours,
       I = o.infl,
+      /** При отсутствии конвертера суммы уже считаются выраженными в одной валюте. */
       fx = o.fx || (() => 1),
+      /** Восстанавливает индекс цен из постоянной годовой ставки, если нет ряда CPI. */
       cp = o.cpi || ((i) => Math.pow(1 + I, i / 12)),
+      /** Корректирует номинальный рост между месяцами a и b на изменение уровня цен. */
       rl = (g, a, b) => (g == null ? null : (1 + g) / (cp(b) / cp(a)) - 1);
     const cos = [...new Set(R.map((r) => r.c))],
       first = Math.min(...R.map((r) => ms(r.s))),
       n = cur - first + 1,
       K = cos.length;
+    /** Получает целый номер суток из календарных полей, исключая влияние переходов часов. */
     const U = (y, m, d) => Date.UTC(y, m, d) / 864e5,
+      /** Берёт локальные поля даты, чтобы при переводе в UTC не сдвинуть календарный день. */
       UD = (d) => U(d.getFullYear(), d.getMonth(), d.getDate());
     const fd = U(Math.floor(first / 12), first % 12, 1),
       ed = U(Math.floor(cur / 12), (cur % 12) + 1, 0),
@@ -152,6 +213,7 @@
       td = Math.min(UD(now), ed),
       dtot = new Float64Array(T);
     const md = [],
+      /** Связывает смещение дня от fd с позицией месяца в M. В md хранится полная норма будней. */
       dm = new Int32Array(T);
     let off = 0;
     for (let i = 0; i < n; i++) {
@@ -161,6 +223,7 @@
       for (let j = 0; j < dim; j++) dm[off + j] = i;
       off += dim;
     }
+    /** Первое измерение массивов — компания. Второе — день у cv и месяц у sal и pr. */
     const cv = cos.map(() => new Uint8Array(T)),
       sal = cos.map(() => Array(n).fill(0)),
       pr = cos.map(() => Array(n).fill(0));
@@ -182,6 +245,7 @@
     // премия: если указан период (Начало и Конец), делится по дням работы в этой компании внутри периода;
     // если конца нет, как раньше: год до даты в «Начало»
     R.forEach((r) => {
+      /** Для премии курс фиксируется на дату выплаты, иначе на конец заданного периода или дату премии. */
       if (!r.p) return;
       const k = cos.indexOf(r.c),
         P = UD(r.s),
@@ -207,6 +271,7 @@
       }
     });
     // Разовые работы распределяются независимо от графика оклада.
+    /** Дни оклада фиксируются до добавления подработок, чтобы отдельно оценивать полноту месяца на основной работе. */
     const jobs = cos.map(() => Array(n).fill(0)),
       salaryDays = Array(n).fill(0);
     for (let d = 0; d < T; d++) if (cv.some((days) => days[d])) salaryDays[dm[d]]++;
@@ -227,6 +292,7 @@
       }
     }
     const f = cos.map(() => Array(n).fill(0)),
+      /** Доля занятости каждой компании хранится в f, объединение рабочих дней всех компаний — в an. */
       an = Array(n).fill(0);
     for (let d = 0; d < T; d++) {
       let a = 0;
@@ -241,8 +307,11 @@
       an[i] /= md[i];
       for (let k = 0; k < K; k++) f[k][i] /= md[i];
     }
+    /** Складывает начисления, начиная с нуля даже для пустого набора. */
     const sum = (a) => a.reduce((x, y) => x + y, 0),
+      /** Возвращает null при отсутствии наблюдений, чтобы отличить их от нулевого роста. */
       avg = (a) => (a.length ? sum(a) / a.length : null);
+    /** В M поле s уже включает jobs. В salT входит только оклад, поэтому jobs прибавляется к нему один раз. */
     const M = [];
     for (let i = 0; i < n; i++) {
       const s = cos.map((_, k) => sal[k][i]),
@@ -262,6 +331,7 @@
       });
     }
     M.forEach((m, i) => (m.ma = avg(M.slice(Math.max(0, i - 11), i + 1).map((x) => x.tot))));
+    /** Агрегирует месяцы от a до b включительно. Доход за час делит на норму часов с учётом долей месяца. */
     const st = (a, b) => {
       let mo = 0,
         t = 0,
@@ -278,7 +348,9 @@
       const am = mo > 0 ? t / mo : null;
       return { mo, t, p, am, ay: am == null ? null : am * 12, hr: mo > 0 ? t / (mo * H) : null };
     };
+    /** Вычисляет относительный рост только для положительной базы сравнения. */
     const g = (c, p) => (p > 0 && c != null ? c / p - 1 : null),
+      /** Пересчитывает рост по одной годовой ставке. Для исторических интервалов используется rl. */
       real = (x) => (x == null ? null : (1 + x) / (1 + I) - 1);
     const l12 = st(cur - 11, cur),
       p12 = st(cur - 23, cur - 12),
@@ -301,6 +373,7 @@
     const cagr = base && N > 0 ? Math.pow(last.am / base.am, 1 / N) - 1 : null;
     const gg = ys.map((s) => s.g).filter((x) => x != null),
       rr = ys.map((s) => s.r).filter((x) => x != null);
+    /** Собирает итоги по компаниям. Индекс k связывает карточку с массивами каждого месяца. */
     const C = cos.map((name, k) => {
       const sr = R.filter((r) => r.c == name && !r.p),
         mo = sum(f[k]),
@@ -336,6 +409,7 @@
       C,
       first,
       cur,
+      /** Суммирует начисления между двумя днями UTC включительно, ограничивая запрос границами отчёта. */
       daySum: (a, b) => {
         let s = 0;
         for (let d = Math.max(a, fd); d <= Math.min(b, ed); d++) s += dtot[d - fd];
@@ -360,6 +434,12 @@
     };
   }
   // Даты формы и API в формате YYYY-MM-DD. Обе границы включены.
+  /**
+   * Ищет пересечения окладов внутри одной компании с учётом открытых периодов.
+   * @param {Object[]} incoming Проверяемые записи формы или импорта.
+   * @param {Object[]} [existing] Уже сохранённые записи.
+   * @returns {Array} Пары конфликтующих записей, в которых хотя бы одна запись входящая.
+   */
   function salaryOverlaps(incoming, existing = []) {
     const groups = new Map();
     const conflicts = [];
@@ -389,6 +469,10 @@
     return conflicts;
   }
   // Минск — UTC+3. Даты записей в compute представляют календарные дни.
+  /**
+   * Переводит момент времени в минские сутки UTC+3. Доля смены растёт с 10 до 18 по будням.
+   * @returns {Object} day — номер суток, seconds — секунд с полуночи, progress — доля смены от 0 до 1.
+   */
   function minskTime(now = new Date()) {
     const t = new Date(now.getTime() + 3 * 3600000);
     const day = Math.floor(t.getTime() / 86400000);
@@ -403,10 +487,12 @@
     };
   }
 
+  /** Определяет границы недели с понедельника, календарного месяца и года по результату minskTime. */
   function livePeriods({ day, date, progress }) {
     const year = date.getFullYear(),
       month = date.getMonth();
     const monday = day - ((day + 3) % 7);
+    /** Делит прошедшие будни и долю текущей смены на число будней полного периода. */
     const period = (start, end) => ({
       start,
       end,
@@ -419,11 +505,18 @@
     };
   }
 
+  /**
+   * Вычисляет суммы счётчика по дневным начислениям отчёта и минскому времени.
+   * @param {Object} report Результат compute с методом daySum.
+   * @param {Object} clock Результат minskTime.
+   * @returns {Object} Полный день, заработанная часть дня, итоги и прогресс периодов.
+   */
   function liveTotals(report, clock) {
     const { day, progress } = clock;
     const periods = livePeriods(clock);
     const full = report.daySum(day, day);
     const today = full * progress;
+    /** Добавляет к завершённым дням ровно одну заработанную часть текущего дня. */
     const since = (start) => report.daySum(start, day - 1) + today;
     return {
       today,

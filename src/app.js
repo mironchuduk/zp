@@ -1,6 +1,9 @@
+/** @file Точка входа браузера. Связывает API или CSV с расчётами, представлениями, событиями и анимацией. */
+
 let updTime = null;
 const pop = $('#pop');
 let popFor = null;
+/** Выделяет компанию или премии в видимых столбцах. Временные подписи сохраняют исходные итоги для анимации. */
 function highlightIncome(key) {
   const svg = $('svg[data-income="main"]');
   if (!svg) return;
@@ -27,6 +30,7 @@ function highlightIncome(key) {
     label.after(copy);
   }
 }
+/** Размещает подсказку у элемента в пределах окна. pin закрепляет её до следующего нажатия. */
 function showPop(el, pin) {
   const legend = el.matches('.income-key');
   if (legend || pop.classList.contains('income-summary')) highlightIncome(legend ? el : null);
@@ -46,8 +50,10 @@ function showPop(el, pin) {
   pop.style.top = y + 'px';
   popFor = pin ? el : null;
 }
+/** Различает касание и обычный клик, включая браузеры без pointerType в событии click. */
 const touchLegendClick = (e) =>
   e.pointerType === 'touch' || (e.detail > 0 && matchMedia('(hover:none)').matches);
+/** Убирает подсказку и восстанавливает яркость и суммы всех видимых серий. */
 const hidePop = () => {
   if (pop.classList.contains('income-summary')) {
     highlightIncome(null);
@@ -56,6 +62,7 @@ const hidePop = () => {
   pop.style.display = 'none';
   popFor = null;
 };
+/** Закрепляет пояснение по нажатию. Клик мышью по легенде передаёт управление фильтру графика. */
 document.addEventListener('click', (e) => {
   const n = e.target.closest && e.target.closest('[data-ni]');
   if (n?.matches('.income-key[data-k]') && !touchLegendClick(e)) return hidePop();
@@ -63,20 +70,25 @@ document.addEventListener('click', (e) => {
     popFor === n ? hidePop() : showPop(n, true);
   } else hidePop();
 });
+/** Открывает пояснения при перемещении фокуса с клавиатуры. */
 document.addEventListener('focusin', (e) => {
   if (e.target.matches(':is(.card-hint, .income-key):focus-visible')) showPop(e.target, false);
 });
+/** Закрывает пояснение после ухода фокуса с кнопки. */
 document.addEventListener('focusout', (e) => {
   if (e.target.matches('.card-hint, .income-key')) hidePop();
 });
+/** Показывает подсказку под курсором, если другая подсказка не закреплена. */
 document.addEventListener('mouseover', (e) => {
   const n = e.target.closest && e.target.closest('[data-ni]');
   if (n && !popFor) showPop(n, false);
 });
+/** Убирает только незакреплённое пояснение при уходе курсора. */
 document.addEventListener('mouseout', (e) => {
   const n = e.target.closest && e.target.closest('[data-ni]');
   if (n && !popFor) hidePop();
 });
+/** По Escape закрывает пояснение и снимает выбор месяца на главной. */
 document.addEventListener('keydown', (e) => {
   if (e.key == 'Escape') {
     hidePop();
@@ -92,22 +104,32 @@ let ME = null,
   authMode = 'login',
   formId = null,
   lastSnap = '';
+/** Определяет, доступен ли серверный режим с личными записями. */
 const useApi = () => typeof Api != 'undefined' && Api.enabled(),
+  /** Экранирует специальные символы перед подстановкой текста в HTML и атрибуты. */
   esc = (s) =>
     String(s).replace(
       /[&<>"']/g,
       (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
     ),
+  /** Читает серверную дату YYYY-MM-DD в локальном календаре без смещения часового пояса. */
   pdate = (s) => {
     const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
     return m ? new Date(+m[1], m[2] - 1, +m[3]) : null;
   },
+  /** Меняет порядок частей даты для предупреждений и экспорта в формате ДД.ММ.ГГГГ. */
   fdot = (s) => (s ? s.split('-').reverse().join('.') : ''),
+  /** Показывает локализованную дату или прочерк при отсутствии значения. */
   fdl = (s) => (s ? dt(pdate(s)) : '—'),
+  /** Собирает строку даты для формы и API из локальных полей Date. */
   ymd = (d) =>
     d
       ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
       : '',
+  /**
+   * Преобразует запись API в строку расчёта, сохраняя отдельно исходное и экранированное название компании.
+   * @returns {IncomeRow} Строка для Calc.compute.
+   */
   toRow = (e) => ({
     id: e.id,
     c: esc(e.company),
@@ -120,6 +142,7 @@ const useApi = () => typeof Api != 'undefined' && Api.enabled(),
     cur: e.currency || 'USD',
     pay: pdate(e.payDate),
   }),
+  /** Сериализует только синхронизируемые настройки в стабильном порядке для сравнения перед записью. */
   snap = () =>
     JSON.stringify(
       Object.fromEntries(
@@ -129,6 +152,7 @@ const useApi = () => typeof Api != 'undefined' && Api.enabled(),
           .map((k) => [k, localStorage[k]]),
       ),
     );
+/** Заменяет локальные настройки серверными и согласует поля формы, тему, язык и валюту. */
 function applySettings(s) {
   Object.keys(localStorage)
     .filter((k) => /^(h|i|d|cur|lang|theme)$|^ord_|^oc_/.test(k))
@@ -149,16 +173,24 @@ function applySettings(s) {
   lastSnap = snap();
 }
 let liveTimer, reportDate;
+/** Для счётчика выбирает минскую дату, для остальных разделов — локальную. */
 function reportNow() {
   return view === 'live' ? Calc.minskTime().date : new Date();
 }
 let reportVersion = 0,
   reportMessage = '',
   csvRows = null;
+/** Подготавливает серверные записи к пересчёту. При полной загрузке сбрасывает историю раздела курсов. */
 function rebuild(keepView = false) {
   if (!keepView) MK = null;
   return refreshReport(ENT.map(toRow), keepView);
 }
+/**
+ * Запускает пересчёт. Только последняя версия запроса может применить курсы и обновить экран.
+ * @param {IncomeRow[]} rows Нормализованные записи API или CSV.
+ * @param {boolean} [keepView=false] Сохранить прежнее представление до готовности новых курсов.
+ * @returns {Promise<void>} Завершается после основного отчёта. Данные инфляции могут прийти позже.
+ */
 async function refreshReport(rows, keepView = false) {
   const version = ++reportVersion;
   reportDate = reportNow();
@@ -193,6 +225,7 @@ async function refreshReport(rows, keepView = false) {
   inflation.then((fresh) => {
     if (!fresh || version !== reportVersion) return;
     // Avoid replacing animated nodes in the middle of a currency transition.
+    /** Откладывает замену узлов с инфляцией до конца анимации и повторно проверяет версию отчёта. */
     setTimeout(() => {
       if (version !== reportVersion || !D) return;
       applyCpi(fresh);
@@ -202,6 +235,7 @@ async function refreshReport(rows, keepView = false) {
     }, Math.max(0, readyAt - performance.now()));
   });
 }
+/** Заменяет только зависящие от CPI блоки. В разделе годов пересобирает всю сравнительную таблицу. */
 function refreshInflationBlocks() {
   if (view === 'years') return draw();
   const blocks = { home: ['growth'], career: ['infl'], market: ['cpi', 'src'] }[view];
@@ -215,6 +249,7 @@ function refreshInflationBlocks() {
   }
   cardOrder();
 }
+/** Применяет подтверждённую сессию. Переиспользует предварительный отчёт при совпадении даты, записей и настроек. */
 async function startWith(j, cached) {
   const reuse =
     D &&
@@ -237,6 +272,7 @@ async function startWith(j, cached) {
   applyLang();
   await rebuild();
 }
+/** Выводит форму входа или регистрации согласно authMode. */
 function showAuth() {
   document.body.classList.add('auth');
   updateLayoutTools();
@@ -246,6 +282,7 @@ function showAuth() {
  <div class="fi"><label>Эл. почта</label><input id="a_email" type="email" autocomplete="username"></div><div class="fi"><label>Пароль</label><input id="a_pass" type="password" autocomplete="${reg ? 'new-password' : 'current-password'}"></div>${reg ? '<div class="fi"><label>Код приглашения</label><input id="a_inv" autocomplete="off"></div>' : ''}
  <div class="msg" id="amsg"></div><button class="btn" data-act="auth" style="width:100%">${reg ? 'Зарегистрироваться' : 'Войти'}</button></div>`);
 }
+/** Передаёт данные формы выбранной операции авторизации и открывает полученный отчёт. */
 async function doAuth() {
   const em = $('#a_email').value,
     pw = $('#a_pass').value,
@@ -253,6 +290,7 @@ async function doAuth() {
   $('#amsg').textContent = '';
   await startWith(reg ? await Api.register(em, pw, $('#a_inv').value) : await Api.login(em, pw));
 }
+/** Разбирает ошибку API и возвращает пользователя к входу при недействительной сессии. */
 function handleErr(err) {
   const m = T(err.message || 'Ошибка сервера');
   if (err.code == 'auth' && ME) {
@@ -267,13 +305,16 @@ function handleErr(err) {
   if (t) t.textContent = m;
   else alert(m);
 }
+/** Предлагает первые действия пользователю без записей. */
 const emptyHtml = () =>
   `<h2>Обзор</h2><div class="card big"><div class="cap">Записей пока нет</div><div class="s" style="margin:10px 0 14px">Добавьте первую запись, чтобы увидеть аналитику.</div><div class="tb"><button class="btn" data-act="add">+ Добавить запись</button>${CFG.csv ? '<button class="btn sec" data-act="import">Импорт из Google Таблицы</button>' : ''}</div></div>`;
+/** Составляет предупреждение с примерами пересечений, исключая прежнюю версию редактируемой строки. */
 function overlapWarning(entries) {
   const previous = ENT.filter((e) => !entries.some((x) => x.id != null && x.id == e.id));
   const conflicts = Calc.salaryOverlaps(entries, previous);
   if (!conflicts.length) return '';
   const en = lang === 'en';
+  /** Подписывает границы оклада, включая договор без даты окончания. */
   const period = (e) => fdot(e.start) + ' — ' + (fdot(e.end) || (en ? 'ongoing' : 'без даты окончания'));
   const examples = conflicts.slice(0, 3).map(([a, b]) => a.company + ' · ' + period(a) + ' / ' + period(b));
   return [
@@ -286,17 +327,21 @@ function overlapWarning(entries) {
       : 'Если это повышение, закройте прежний оклад за день до начала нового. Продолжить с обоими окладами?',
   ].join('\n\n');
 }
+/** Показывает записи от новых к старым и отмечает пересекающиеся оклады. */
 function dataView() {
   const overlapping = new Set(Calc.salaryOverlaps(ENT).flat());
   const L = ENT.slice().sort((a, b) => (b.start < a.start ? -1 : b.start > a.start ? 1 : 0)),
+    /** Выбирает число знаков после запятой по наличию дробной части суммы. */
     am = (v) => (Number.isInteger(+v) ? n0(v) : n2(v));
   return `<h2>Данные</h2><div class="tb"><button class="btn" data-act="add">+ Добавить запись</button>${CFG.csv ? '<button class="btn sec" data-act="import">Импорт из Google Таблицы</button>' : ''}<button class="btn sec" data-act="export">Экспорт CSV</button></div>
  <div class="card big" style="overflow-x:auto">${L.length ? `<table><tr><th>Компания</th><th>Тип</th><th>Начало</th><th>Конец</th><th>Сумма</th><th>Валюта</th><th>Дата выплаты</th><th></th></tr>${L.map((e) => `<tr><td><b>${esc(e.company)}</b>${overlapping.has(e) ? '<br><small class="dn">⚠ Пересечение окладов</small>' : ''}</td><td>${esc(e.type)}${e.hours ? '<br><small>' + Number(e.hours) + ' × ' + Number(e.rate) + '</small>' : ''}</td><td>${fdl(e.start)}</td><td>${fdl(e.end)}</td><td>${am(e.amount)}</td><td>${e.currency}</td><td>${fdl(e.payDate)}</td><td style="white-space:nowrap"><button class="ic2" data-act="edit" data-id="${e.id}">✎</button><button class="ic2" data-act="del" data-id="${e.id}">✕</button></td></tr>`).join('')}</table>` : '<div class="s">Записей пока нет</div>'}</div>`;
 }
+/** Открывает редактор записи по id или создаёт пустую форму и подключает предварительный расчёт. */
 function openForm(id) {
   formId = id || null;
   const e = id ? ENT.find((x) => x.id == id) : { type: 'Зарплата', currency: st.cur || 'USD' },
     cos = [...new Set(ENT.map((x) => x.company))],
+    /** Собирает варианты списка с выбранным значением для полей формы. */
     o = (a, v) => a.map((x) => `<option${x == v ? ' selected' : ''}>${x}</option>`).join(''),
     m = document.createElement('div');
   m.className = 'modal';
@@ -313,6 +358,7 @@ function openForm(id) {
  <div class="s" id="split" aria-live="polite"></div><div class="s" id="standard">Зарплата: даты периода и сумма за месяц; пустой «Конец» значит «работаю сейчас». Премия: период, за который она выдана; «Дата выплаты» нужна, чтобы пересчитать по курсу.</div><div class="msg" id="fmsg"></div>
  <div class="tb" style="margin:14px 0 0"><button class="btn" data-act="save">Сохранить</button><button class="btn sec" data-act="cancel">Отмена</button>${id ? '<button class="btn sec" data-act="del2" style="margin-left:auto;color:var(--dn)">Удалить</button>' : ''}</div></div>`);
   document.body.appendChild(m);
+  /** Находит поле по короткому имени без общего префикса f_. */
   const field = (k) => $('#f_' + k),
     type = field('type'),
     amount = field('amount');
@@ -322,6 +368,7 @@ function openForm(id) {
   field('hours').value = e.hours || '';
   field('rate').value = e.rate || '';
   let fixed = amount.value;
+  /** Согласует поля с типом дохода, вычисляет почасовую сумму и показывает распределение по будням. */
   function preview() {
     const gig = type.value == 'Подработка',
       hour = gig && field('mode').value == 'hour';
@@ -358,12 +405,15 @@ function openForm(id) {
   m.addEventListener('change', preview);
   preview();
 }
+/** Удаляет редактор из DOM и завершает редактирование записи. */
 const closeForm = () => {
   const m = document.getElementById && document.getElementById('modal');
   if (m && m.remove) m.remove();
   formId = null;
 };
+/** Проверяет значения и пересечения, сохраняет запись и пересчитывает отчёт по ответу сервера. */
 async function saveForm() {
+  /** Читает значение поля редактора по короткому имени. */
   const g = (k) => $('#f_' + k).value,
     ent = {
       id: formId,
@@ -401,6 +451,7 @@ async function saveForm() {
   closeForm();
   await rebuild();
 }
+/** Загружает CSV, преобразует строки к формату API и запрашивает подтверждение перед массовым импортом. */
 async function doImport() {
   const r = await fetch(CFG.csv, { cache: 'no-store' });
   if (!r.ok) throw new Error('Таблица недоступна');
@@ -422,7 +473,9 @@ async function doImport() {
   ENT = j.entries;
   await rebuild();
 }
+/** Создаёт скачиваемый CSV из текущих записей, включая поля почасовой подработки. */
 function doExport() {
+  /** Заключает поле CSV в кавычки и удваивает вложенные кавычки. */
   const q = (s) => '"' + String(s ?? '').replace(/"/g, '""') + '"',
     L = [
       'Компания,Тип,Начало,Конец,Сумма,Валюта,Дата выплаты,Часы,Ставка',
@@ -445,6 +498,7 @@ function doExport() {
   a.download = 'zp-data.csv';
   a.click();
 }
+/** Маршрутизирует действия форм по data-act и снимает признак занятости даже при ошибке. */
 document.addEventListener('click', async (e) => {
   const b = e.target.closest && e.target.closest('[data-act]');
   if (!b) return;
@@ -484,9 +538,11 @@ document.addEventListener('click', async (e) => {
     }
   }
 });
+/** Отправляет форму входа или регистрации по Enter. */
 document.addEventListener('keydown', (e) => {
   if (e.key == 'Enter' && e.target.closest && e.target.closest('.auth-card')) doAuth().catch(handleErr);
 });
+/** Завершает сессию и убирает личный отчёт с экрана. */
 $('#lo').onclick = () => {
   Api.logout();
   selectView('home');
@@ -494,6 +550,7 @@ $('#lo').onclick = () => {
   showAuth();
 };
 let savingSettings = false;
+/** Сохраняет только изменившиеся настройки. Если они менялись во время запроса, запускает ещё одну запись. */
 async function syncSettings() {
   if (!ME || savingSettings) return;
   const user = ME,
@@ -511,10 +568,12 @@ async function syncSettings() {
   }
   if (ME === user && data !== snap()) syncSettings();
 }
+/** Периодическая проверка повторяет синхронизацию после временной сетевой ошибки. */
 {
   const iv = setInterval(syncSettings, 4000);
   if (iv && iv.unref) iv.unref();
 }
+/** Блокирует взаимодействие с предварительным отчётом до подтверждения сессии. */
 function previewMode(active) {
   $('#previewStatus').hidden = !active;
   $('#previewStatus').textContent =
@@ -523,6 +582,7 @@ function previewMode(active) {
   $('#tools').inert = active;
 }
 
+/** Сбрасывает личные данные и инвалидирует незавершённые расчёты перед сменой сессии. */
 function resetReport() {
   reportVersion++;
   clearInterval(liveTimer);
@@ -545,6 +605,7 @@ function resetReport() {
   $('#navdata').style.display = 'none';
 }
 
+/** Начинает проверку сессии и чтение кеша. Предварительный показ возможен до ответа сервера. */
 async function bootBackend() {
   const token = Api.token();
   if (!token) {
@@ -582,12 +643,14 @@ async function bootBackend() {
       $('#main').innerHTML = T(
         `<div class="hd"></div><div class="err"><b>Не удалось загрузить данные.</b><br>${esc(e.message)}<div class="tb"><button class="btn" id="retryBoot">Повторить загрузку</button></div></div>`,
       );
+      /** Повторяет серверный запуск после ошибки соединения. */
       $('#retryBoot').onclick = () => location.reload();
     }
   }
 }
 
 // A restored page may have missed logout events while in the back-forward cache.
+/** Перепроверяет сессию при восстановлении вкладки из кеша переходов браузера. */
 addEventListener('pageshow', (event) => {
   if (event.persisted && useApi()) {
     resetReport();
@@ -595,6 +658,7 @@ addEventListener('pageshow', (event) => {
     location.reload();
   }
 });
+/** Убирает данные предыдущего пользователя при смене токена в другой вкладке. */
 addEventListener('storage', (event) => {
   if (!useApi() || (event.key !== null && event.key !== 'zp_tok')) return;
   Api.forgetReport();
@@ -602,14 +666,18 @@ addEventListener('storage', (event) => {
   $('#main').replaceChildren();
   location.reload();
 });
+/** Выбирает серверный запуск при наличии API, иначе читает опубликованную таблицу. */
 const load = () => (useApi() ? bootBackend() : loadCsv());
 let TK = null,
   TKbusy = false;
+/** Запрашивает недавние котировки для строки сравнения с прошлой неделей. */
 async function loadTicker() {
   const today = dayOf(new Date());
   TK = { ...(await fxArr(['USD', 'EUR', 'RUB'], today - 14)), today };
 }
+/** Читает цену единицы валюты в BYN из короткой истории тикера. */
 const tkb = (c, d) => (c == 'BYN' ? 1 : TK.A[c][Math.min(Math.max(d - TK.lo, 0), TK.N - 1)]);
+/** Строит строку текущих курсов и недельных изменений для выбранной базы. */
 function tickerHtml() {
   if (!TK) return '';
   const b = st.cur,
@@ -625,6 +693,7 @@ function tickerHtml() {
     })
     .join('')}</span>`;
 }
+/** Загружает тикер независимо от основного отчёта и обновляет заголовок, если обзор ещё открыт. */
 const startTicker = () => {
   TKbusy = true;
   loadTicker()
@@ -641,18 +710,23 @@ const startTicker = () => {
 };
 // The ring has a 98-unit opening. Reserve padding and allow for wider digits
 // during currency transitions without measuring layout on every frame.
+/** Подбирает размер шрифта суммы в кольцевой диаграмме с запасом для промежуточных цифр. */
 function fitDistTotal(el, previous = '') {
   if (!el) return;
   const style = getComputedStyle(el);
   const ctx = document.createElement('canvas').getContext('2d');
   ctx.font = style.fontWeight + ' 17px ' + style.fontFamily;
+  /** Измеряет ширину строки на canvas с гарнитурой и насыщенностью диаграммы. */
   const width = (text) => ctx.measureText(text).width;
   const widest = [...'0123456789'].reduce((a, b) => (width(a) > width(b) ? a : b));
+  /** Оценивает верхнюю границу ширины, подставляя самую широкую цифру на каждую позицию. */
   const bound = (text) => width(text.replace(/\d/g, widest));
   el.style.fontSize = Math.min(17, (17 * 82) / Math.max(bound(el.textContent), bound(previous))) + 'px';
 }
+/** Повторяет измерение, когда браузер заменил запасной шрифт загруженным. */
 document.fonts?.addEventListener('loadingdone', () => fitDistTotal($('.dist-total')));
 
+/** Проверяет смену даты, выводит нужную страницу и синхронизирует инструменты настройки. */
 function draw() {
   cancelAnimationFrame(currencyFrame);
   clearInterval(liveTimer);
@@ -661,6 +735,7 @@ function draw() {
   fitDistTotal($('.dist-total'));
   updateLayoutTools();
 }
+/** Переключает состояния загрузки, ошибки и готового отчёта. Секундный таймер нужен только на странице счётчика. */
 function renderView() {
   rateDrag = null;
   hidePop();
@@ -683,6 +758,7 @@ function renderView() {
       '<div class="tb"><button class="btn" id="retryReport">' +
       T('Повторить загрузку') +
       '</button></div></div>';
+    /** Повторяет расчёт после ошибки получения курсов. */
     $('#retryReport').onclick = () => loadReport();
     return;
   }
@@ -702,6 +778,7 @@ function renderView() {
   const p = $('#per');
   if (p) {
     p.value = per;
+    /** При смене периода убирает подробности ранее выбранного месяца. */
     p.onchange = (e) => {
       per = e.target.value;
       sel = null;
@@ -712,20 +789,24 @@ function renderView() {
 }
 const tip = $('#tip'),
   th = $('#th');
+/** Применяет тему к документу и обновляет цвет панели браузера. */
 function setTheme(t) {
   document.documentElement.dataset.theme = t;
   localStorage.theme = t;
   th.textContent = t == 'dark' ? '☀' : '☾';
   document.querySelector('meta[name=theme-color]').content = t == 'dark' ? '#0e0f14' : '#f3f4f8';
 }
+/** Переключает светлую и тёмную темы по текущему атрибуту документа. */
 th.onclick = () => setTheme(document.documentElement.dataset.theme == 'dark' ? 'light' : 'dark');
 setTheme(document.documentElement.dataset.theme || 'light');
 let curHit = null;
+/** Удаляет направляющие графика и снимает активное состояние предыдущей точки. */
 function clearMark() {
   document.querySelectorAll('.hl').forEach((n) => n.remove());
   if (curHit && curHit.classList) curHit.classList.remove('act');
   curHit = null;
 }
+/** Рисует линию и маркеры по координатам из data-атрибутов области наведения. */
 function mark(el) {
   if (!el.dataset.m || !el.ownerSVGElement) return;
   const x = +el.getAttribute('x') + +el.getAttribute('width') / 2,
@@ -741,13 +822,16 @@ function mark(el) {
   curHit = el;
 }
 let rateDrag = null, rateDragged = false;
+/** Переводит горизонтальную координату указателя в ближайший день, ограничивая её диапазоном оси. */
 function rateDay(drag, x) {
   const fraction = Math.max(0, Math.min(1, (x - drag.left) / drag.width));
   return drag.d1 + Math.round(fraction * (drag.d2 - drag.d1));
 }
+/** Показывает одно выделение на всех графиках курсов без изменения их масштаба. */
 function paintRateSelection(range, selection) {
   const span = range.d2 - range.d1;
   if (!span) return;
+  /** Вычисляет положение границы в процентах от ширины области построения. */
   const pos = (day) => (100 * (day - range.d1)) / span + '%';
   document.querySelectorAll('.rate-overlay').forEach((overlay) => {
     overlay.setAttribute('visibility', 'visible');
@@ -758,10 +842,12 @@ function paintRateSelection(range, selection) {
       edge.setAttribute('x', pos(selection[edge.dataset.edge]));
   });
 }
+/** Упорядочивает даты независимо от направления движения и пересечения границ. */
 function draggedRange(drag, x) {
   const end = rateDay(drag, x);
   return { d1: Math.min(drag.anchor, end), d2: Math.max(drag.anchor, end) };
 }
+/** Запоминает начальную точку нового выделения или противоположную границу при перемещении ручки. */
 document.addEventListener('pointerdown', (e) => {
   if (e.isPrimary) rateDragged = false;
   const chart = e.target.closest?.('.rate-chart');
@@ -775,6 +861,7 @@ document.addEventListener('pointerdown', (e) => {
     ? rateSelection[edge.dataset.edge === 'd1' ? 'd2' : 'd1']
     : rateDay(rateDrag, e.clientX);
 });
+/** После порога в пять пикселей захватывает указатель и обновляет диапазон и значения всех трёх графиков. */
 document.addEventListener('pointermove', (e) => {
   const drag = rateDrag;
   if (!drag || drag.id !== e.pointerId || !drag.chart.isConnected) return;
@@ -793,6 +880,7 @@ document.addEventListener('pointermove', (e) => {
     el.innerHTML = rateSummary(el.dataset.rate, a, b);
   });
 });
+/** Фиксирует непустой диапазон только при отпускании указателя. Отмена восстанавливает предыдущий выбор. */
 function finishRateDrag(e) {
   const drag = rateDrag;
   if (!drag || (e.pointerId != null && e.pointerId !== drag.id)) return;
@@ -804,10 +892,12 @@ function finishRateDrag(e) {
   }
   draw();
 }
+/** Возвращает расчёт к периоду, выбранному кнопками над графиками. */
 function resetRateSelection() {
   rateSelection = null;
   draw();
 }
+/** Сбрасывает выделение по клику снаружи, игнорируя завершение перетаскивания и элементы управления. */
 document.addEventListener('click', (e) => {
   // A drag can also generate a click after the chart has been redrawn.
   if (view !== 'market' || !rateSelection || rateDragged || !e.detail) return;
@@ -821,12 +911,14 @@ document.addEventListener('click', (e) => {
 });
 document.addEventListener('pointerup', finishRateDrag);
 document.addEventListener('pointercancel', finishRateDrag);
+/** В разделе курсов Escape отменяет текущее движение либо снимает готовое выделение. */
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || e.repeat || e.defaultPrevented || view !== 'market') return;
   if (rateDrag) finishRateDrag(e);
   else if (rateSelection) resetRateSelection();
 });
 if (typeof window !== 'undefined') addEventListener('blur', finishRateDrag);
+/** Показывает содержимое data-tip у курсора или касания и связывает его с отметкой на графике. */
 function showTip(el, cx, cy, touch) {
   if (rateDrag?.active) return;
   tip.innerHTML = el.dataset.tip;
@@ -852,10 +944,12 @@ function showTip(el, cx, cy, touch) {
     if (!curHit) curHit = el;
   }
 }
+/** Скрывает всплывающее значение и удаляет маркеры. */
 const hideTip = () => {
   tip.style.display = 'none';
   clearMark();
 };
+/** На сенсорном экране ищет точку под пальцем при движении по графику. */
 document.addEventListener(
   'touchmove',
   (e) => {
@@ -865,6 +959,7 @@ document.addEventListener(
   },
   { passive: true },
 );
+/** Возвращает к обзору по нажатию на логотип. */
 document.addEventListener('click', (e) => {
   if (e.target.closest && e.target.closest('.logo,.mlogo') && (ME || !useApi())) {
     selectView('home');
@@ -874,10 +969,12 @@ document.addEventListener('click', (e) => {
     draw();
   }
 });
+/** Открывает и закрывает мобильную панель настроек. */
 $('#gear').onclick = (e) => {
   e.stopPropagation();
   document.body.classList.toggle('sheet');
 };
+/** Закрывает панель при внешнем клике и обрабатывает подсказки на устройствах без наведения. */
 document.addEventListener('click', (e) => {
   const t = e.target;
   if (t.closest && !t.closest('.set') && !t.closest('#gear')) document.body.classList.remove('sheet');
@@ -888,6 +985,7 @@ document.addEventListener('click', (e) => {
 });
 const lg = $('#lg'),
   cs = $('#cur');
+/** Хранит исходные русские строки боковой панели для многократного переключения языка. */
 function trStatic() {
   if (typeof NodeFilter == 'undefined') return;
   const w = document.createTreeWalker(document.querySelector('aside'), NodeFilter.SHOW_TEXT);
@@ -898,6 +996,7 @@ function trStatic() {
     n.nodeValue = T(n.__ru);
   }
 }
+/** Показывает время обновления и источник курсов и инфляции для текущего расчёта. */
 function setUpd() {
   if (!updTime) return;
   $('#upd').textContent = T('Обновлено') + ' ' + updTime;
@@ -909,6 +1008,7 @@ function setUpd() {
     else e0.title = tx;
   }
 }
+/** Согласует подписи месяцев, язык документа, статические строки и текущий отчёт. */
 function applyLang() {
   MN.splice(0, 12, ...(lang == 'en' ? MNe : MNr));
   lg.textContent = lang == 'en' ? 'RU' : 'EN';
@@ -917,6 +1017,7 @@ function applyLang() {
   setUpd();
   draw();
 }
+/** Сохраняет переключение языка и обновляет интерфейс. */
 lg.onclick = () => {
   lang = lang == 'en' ? 'ru' : 'en';
   localStorage.lang = lang;
@@ -924,6 +1025,7 @@ lg.onclick = () => {
 };
 cs.value = st.cur;
 // Match fields by their place within a card or row, even when companies change rank.
+/** Вычисляет ключ узла по пути от карточки или блока, сохраняя связь значений при смене порядка. */
 function motionKey(el) {
   const parts = [];
   while (el && el.id !== 'main') {
@@ -934,6 +1036,7 @@ function motionKey(el) {
   return JSON.stringify(parts);
 }
 
+/** Находит денежные суммы, проценты и курсы в текстовых узлах. Запоминает диапазон символов и точность каждого числа. */
 function numericFields() {
   const result = new Map();
   if (view === 'data') return result;
@@ -978,6 +1081,7 @@ function numericFields() {
   return result;
 }
 
+/** Добавляет покадровые функции для совпавших полей, сохраняя текст вокруг чисел и конечное форматирование. */
 function numberSteps(before, after, steps) {
   const formats = new Map();
   for (const [key, { node, text, matches }] of after) {
@@ -1020,6 +1124,7 @@ function numberSteps(before, after, steps) {
 }
 
 // Rate curves, step charts and donut segments keep the same topology across currencies.
+/** Снимает координаты линий и параметры дуг SVG для интерполяции между двумя валютами. */
 function chartGeometry() {
   const result = new Map();
   for (const el of document.querySelectorAll('#main .salary-chart polyline, #main .rate-chart polyline, #main .dist circle')) {
@@ -1034,6 +1139,7 @@ function chartGeometry() {
 
 const currencyDuration = 760;
 let currencyFrame;
+/** Собирает текущее состояние подписей, осей, столбцов, кривых и долей до замены DOM. */
 function currencySnapshot() {
   const plots = new Map();
   for (const el of document.querySelectorAll('#main [data-plot]')) {
@@ -1051,6 +1157,10 @@ function currencySnapshot() {
   };
 }
 
+/**
+ * Сопоставляет снимки по ключам и запускает общий переход от старых значений к новым.
+ * @param {Object} before Результат currencySnapshot до смены валюты.
+ */
 function animateCurrency(before) {
   const after = currencySnapshot();
   const steps = [];
@@ -1084,6 +1194,7 @@ function animateCurrency(before) {
     const old = before.plots.get(key);
     if (!old) continue;
     const label = el.tagName === 'text';
+    /** Читает округлённую подпись столбца без локализованных разделителей тысяч. */
     const number = (node) => Number(node.textContent.replace(/[\s,]/g, ''));
     const from = label ? number(old.el) : 0,
       to = label ? number(el) : 0;
@@ -1108,6 +1219,7 @@ function animateCurrency(before) {
   });
   if (!steps.length) return;
   let start;
+  /** Применяет одинаковый сглаженный прогресс ко всем элементам до точного достижения конечных значений. */
   function frame(now) {
     start ??= now;
     const t = Math.min(1, (now - start) / currencyDuration);
@@ -1118,6 +1230,7 @@ function animateCurrency(before) {
   for (const step of steps) step(0);
   currencyFrame = requestAnimationFrame(frame);
 }
+/** Останавливает прежнюю анимацию и запускает следующую только для актуального раздела и версии отчёта. */
 cs.onchange = async () => {
   const section = view;
   cancelAnimationFrame(currencyFrame);
@@ -1131,9 +1244,11 @@ cs.onchange = async () => {
     if (before && D && version === reportVersion && view === section) animateCurrency(before);
   }
 };
+/** Пересчитывает доступные записи или впервые загружает CSV, если их ещё нет. */
 function loadReport(keepView = false) {
   return ME ? rebuild(keepView) : csvRows ? refreshReport(csvRows, keepView) : loadCsv();
 }
+/** Разбирает нажатия на периоды, легенду, компании, строки годов и столбцы месячного дохода. */
 document.addEventListener('click', (e) => {
   const t = e.target,
     k = t.closest('[data-k]'),
@@ -1180,6 +1295,7 @@ document.addEventListener('click', (e) => {
     draw();
   }
 });
+/** Перемещает подсказку вместе с мышью и скрывает её при уходе с активной области. */
 document.addEventListener('mousemove', (e) => {
   const x = e.target.dataset && e.target.dataset.tip;
   if (!x) {
@@ -1188,6 +1304,7 @@ document.addEventListener('mousemove', (e) => {
   }
   showTip(e.target, e.clientX, e.clientY, false);
 });
+/** Загружает свежий CSV в режиме без API и выводит диагностику для локального файла или недоступного источника. */
 async function loadCsv() {
   try {
     if (location.protocol == 'file:')
@@ -1216,5 +1333,6 @@ async function loadCsv() {
     );
   }
 }
+/** Сначала восстанавливаем язык интерфейса, затем асинхронно запрашиваем данные. */
 applyLang();
 load();

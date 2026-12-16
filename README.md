@@ -112,10 +112,19 @@ window.CFG = { api: "", csv: "./demo.csv" };
 | [src/views.js](src/views.js) · [i18n.js](src/i18n.js) | Страницы, графики и переводы |
 | [src/calc.js](src/calc.js) · [rates.js](src/rates.js) | Расчёт доходов, курсы валют и инфляция |
 | [src/api.js](src/api.js) | Обмен данными с Google Apps Script |
-| [assets/](assets/) | Стили и иконки |
-| [tests/](tests/) | Тесты расчётов |
+| [assets/styles.css](assets/styles.css) | Темы, адаптивная раскладка, графики и анимации |
+| [favicon.svg](assets/favicon.svg) · [apple-touch-icon.png](assets/apple-touch-icon.png) | Значок вкладки и иконка для домашнего экрана iOS |
+| [tests/](tests/) | Расчёты, счётчик, курсы, кеш отчёта и доступность файлов при публикации |
+| [.prettierrc.json](.prettierrc.json) | Одинарные кавычки, целевая ширина 110 символов, автоформатирование вложенного кода отключено |
+| [AGENTS.md](AGENTS.md) | Правила работы с репозиторием и проверки изменений |
 
 Для публикации сохраните взаимное расположение `index.html`, `config.js`, `src/` и `assets/`. Все локальные пути относительные.
+
+### Как проследить путь данных
+
+Начните с `load()` в [app.js](src/app.js). Записи API проходят через `toRow()`, а строки CSV — через `Calc.rows()`. Оба пути приводят к общей структуре `IncomeRow`, описанной в начале [calc.js](src/calc.js). Функция `Calc.compute()` строит из этих записей модель отчёта `D`. Её используют страницы в [views.js](src/views.js).
+
+В каждом JavaScript-файле комментарий `@file` объясняет задачу модуля. В описаниях функций расчёта указаны единицы измерения и границы периодов. Примеры распределения дохода по дням есть в [gigs.test.js](tests/gigs.test.js), а расчёта неполного рабочего дня — в [live.test.js](tests/live.test.js).
 
 ## Проверка изменений
 
