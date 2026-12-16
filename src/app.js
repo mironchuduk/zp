@@ -8,7 +8,7 @@ function highlightIncome(key) {
   const amounts = new Map();
   for (const bar of svg.querySelectorAll('.bar')) {
     const { company, month, value } = bar.dataset;
-    const match = key?.dataset.k != null ? company === key.dataset.k : bar.hasAttribute('data-bonus');
+    const match = key?.dataset.k === 'bonus' ? bar.hasAttribute('data-bonus') : company === key?.dataset.k;
     bar.classList.toggle('dimmed', !!active && !match);
     bar.classList.toggle('highlighted', !!active && match);
     if (match) amounts.set(month, (amounts.get(month) || 0) + Number(value));
@@ -33,7 +33,7 @@ function showPop(el, pin) {
   pop.classList.toggle('income-summary', legend);
   pop.textContent = el.dataset.ni;
   if (pin && el.matches('.income-key[data-k]')) {
-    pop.textContent += '\n' + T(hide.has(+el.dataset.k) ? 'Коснитесь ещё раз, чтобы показать' : 'Коснитесь ещё раз, чтобы скрыть');
+    pop.textContent += '\n' + T(el.getAttribute('aria-pressed') === 'false' ? 'Коснитесь ещё раз, чтобы показать' : 'Коснитесь ещё раз, чтобы скрыть');
   }
   pop.style.display = 'block';
   const r = el.getBoundingClientRect(),
@@ -1068,7 +1068,7 @@ document.addEventListener('click', (e) => {
     sel = null;
     draw();
   } else if (k) {
-    const i = +k.dataset.k;
+    const i = k.dataset.k === 'bonus' ? 'bonus' : +k.dataset.k;
     hide.has(i) ? hide.delete(i) : hide.add(i);
     draw();
   } else if (co) {
