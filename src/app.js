@@ -932,11 +932,12 @@ function moveRateTouch(e) {
   if (!drag.active) {
     const dx = Math.abs(t.clientX - drag.x);
     const dy = Math.abs(t.clientY - drag.y);
-    if (!e.cancelable || (dy >= 5 && dy >= dx)) {
+    // Диагональный старт отдаём прокрутке, пока палец явно не пошёл вдоль оси времени.
+    if (e.cancelable && Math.max(dx, dy) < 10) return;
+    if (!e.cancelable || dx < dy * 1.5) {
       rateDrag = null;
       return;
     }
-    if (dx < 5 || dx <= dy) return;
   }
   if (e.cancelable) e.preventDefault();
   previewRateDrag(drag, t.clientX);
@@ -1012,6 +1013,7 @@ const hideTip = () => {
 document.addEventListener(
   'touchmove',
   (e) => {
+    if (e.target.closest?.('.rate-plot')) return;
     const t = e.touches[0],
       el = document.elementFromPoint(t.clientX, t.clientY);
     if (el && el.dataset && el.dataset.tip && el.dataset.m) showTip(el, t.clientX, t.clientY, true);
