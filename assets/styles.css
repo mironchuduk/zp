@@ -368,6 +368,22 @@ svg text {
   display: none;
   z-index: 9;
 }
+.income-key {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+}
+.income-key[aria-pressed="false"] {
+  opacity: .4;
+}
+.pop.income-summary {
+  white-space: pre-line;
+  max-width: min(300px, 94vw);
+  pointer-events: none;
+}
+.leg .income-key,
 .leg span {
   cursor: pointer;
   margin-right: 14px;
@@ -1151,6 +1167,7 @@ svg {
   .auth-card {
     width: 100%;
   }
+  .leg .income-key,
   .leg span {
     margin-right: 10px;
   }

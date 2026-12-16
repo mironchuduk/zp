@@ -2,7 +2,11 @@ let updTime = null;
 const pop = $('#pop');
 let popFor = null;
 function showPop(el, pin) {
+  pop.classList.toggle('income-summary', el.matches('.income-key'));
   pop.textContent = el.dataset.ni;
+  if (pin && el.matches('.income-key[data-k]')) {
+    pop.textContent += '\n' + T(hide.has(+el.dataset.k) ? 'Коснитесь ещё раз, чтобы показать' : 'Коснитесь ещё раз, чтобы скрыть');
+  }
   pop.style.display = 'block';
   const r = el.getBoundingClientRect(),
     w = pop.offsetWidth,
@@ -14,21 +18,24 @@ function showPop(el, pin) {
   pop.style.top = y + 'px';
   popFor = pin ? el : null;
 }
+const touchLegendClick = (e) =>
+  e.pointerType === 'touch' || (e.detail > 0 && matchMedia('(hover:none)').matches);
 const hidePop = () => {
   pop.style.display = 'none';
   popFor = null;
 };
 document.addEventListener('click', (e) => {
   const n = e.target.closest && e.target.closest('[data-ni]');
+  if (n?.matches('.income-key[data-k]') && !touchLegendClick(e)) return hidePop();
   if (n) {
     popFor === n ? hidePop() : showPop(n, true);
   } else hidePop();
 });
 document.addEventListener('focusin', (e) => {
-  if (e.target.matches('.card-hint:focus-visible')) showPop(e.target, false);
+  if (e.target.matches(':is(.card-hint, .income-key):focus-visible')) showPop(e.target, false);
 });
 document.addEventListener('focusout', (e) => {
-  if (e.target.matches('.card-hint')) hidePop();
+  if (e.target.matches('.card-hint, .income-key')) hidePop();
 });
 document.addEventListener('mouseover', (e) => {
   const n = e.target.closest && e.target.closest('[data-ni]');
@@ -1015,7 +1022,8 @@ document.addEventListener('click', (e) => {
     pb = t.closest('[data-p]'),
     rb = t.closest('[data-rp]'),
     cb = t.closest('[data-cp]');
-  if (t.closest('[data-ni]')) return;
+  // On touch, the first tap pins the amount and a second tap toggles the series.
+  if (t.closest('[data-ni]') && (!k || popFor === k)) return;
   if (cb) {
     const q = cb.dataset.cp.split(':');
     cpp[q[0]] = q[1];
