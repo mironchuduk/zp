@@ -897,8 +897,7 @@ function rpRange() {
     d1 = Math.max(dayOf(new Date(y, 0, 1)) - 1, MK.lo);
     d2 = Math.min(dayOf(new Date(y, 11, 31)), today);
   }
-  if (rateSelection && rateSelection.d1 >= d1 && rateSelection.d2 <= d2)
-    return { ...rateSelection, ys };
+  if (rateSelection && (rateSelection.d1 < d1 || rateSelection.d2 > d2)) rateSelection = null;
   return { d1, d2, ys };
 }
 function rateSummary(c, start, end) {
@@ -943,12 +942,18 @@ function rateChart(c, d1, d2, col) {
   P.forEach((p) => {
     g += `<rect data-m="1" data-hy="${y(p[1])}" data-hc="${col}" data-tip="${qt(`<b>${dstr(p[0])}</b><br>1 $ = ${f(p[1])} ${c}`)}" x="${x(p[0]) - bw / 2}" y="0" width="${bw}" height="${H - pb}" fill="transparent"/>`;
   });
-  return `<svg class="rate-chart" viewBox="0 0 ${W} ${H}" width="100%">${g}<svg x="${pl}" y="${pt}" width="${W - pl - 8}" height="${H - pt - pb}" pointer-events="none"><rect class="rate-area" width="100%" height="100%" fill="none"/><rect class="rate-brush" width="0" height="100%"/></svg></svg>`;
+  return `<svg class="rate-chart" viewBox="0 0 ${W} ${H}" width="100%">${g}<svg overflow="visible" x="${pl}" y="${pt}" width="${W - pl - 8}" height="${H - pt - pb}" pointer-events="none"><rect class="rate-area" width="100%" height="100%" fill="none"/><g class="rate-overlay" visibility="hidden">
+    <rect class="rate-brush" width="0" height="100%"/>
+    ${['d1', 'd2'].map(edge => `<svg data-edge="${edge}" overflow="visible">
+      <rect class="rate-grip" x="-5" y="50%" width="10" height="14" rx="3" transform="translate(0 -7)"/>
+      <rect class="rate-hit" x="-12" y="50%" width="24" height="32" transform="translate(0 -16)" fill="transparent"/>
+    </svg>`).join('')}
+  </g></svg></svg>`;
 }
 function fxLineBlock() {
   const { d1, d2, ys } = rpRange(),
     seg = [['all', 'Вся карьера'], ['12', '12 месяцев'], ...ys.map((y) => [String(y), String(y)])]
-      .map(([k, t]) => `<button class="${!rateSelection && k == rp ? 'on' : ''}" data-rp="${k}">${t}</button>`)
+      .map(([k, t]) => `<button class="${k == rp ? 'on' : ''}" data-rp="${k}">${t}</button>`)
       .join('');
   const cs = [
     ['BYN', COL[0]],
@@ -956,17 +961,19 @@ function fxLineBlock() {
     ['RUB', COL[2]],
   ]
     .map(([c, col]) => {
-      const value = rateSelection ? rateSummary(c, d1, d2)
+      const value = rateSelection ? rateSummary(c, rateSelection.d1, rateSelection.d2)
         : `${rateFormat(unitsUsd(c, d2))} <span class="s">${pc(unitsUsd(c, d2) / unitsUsd(c, d1) - 1)}</span>`;
       return `<div><div class="cap"><i class="dot" style="background:${col}"></i>1 $ = ${c}</div><div class="v rate-value" data-rate="${c}">${value}</div>${rateChart(c, d1, d2, col)}</div>`;
     })
     .join('');
-  return `<div class="card big"><div class="cap">Динамика курса: сколько стоит 1 доллар${ni('Официальные курсы НБ РБ: сколько единиц валюты стоит 1 доллар. Период выбирается кнопками.')}</div><div class="seg" style="margin:12px 0">${seg}${rateSelection ? '<button data-rp="' + rp + '">Сбросить выделение</button>' : ''}</div>
-  <div class="s rate-period">${dstr(d1)} — ${dstr(d2)}</div>
+  return `<div class="card big"><div class="cap">Динамика курса: сколько стоит 1 доллар${ni('Официальные курсы НБ РБ: сколько единиц валюты стоит 1 доллар. Период выбирается кнопками.')}</div><div class="seg" style="margin:12px 0">${seg}</div>
+  <div class="rate-tools"><span class="s rate-period">${dstr(rateSelection?.d1 ?? d1)} — ${dstr(rateSelection?.d2 ?? d2)}</span>
+    <button data-rp="${rp}" aria-label="Сбросить выделение" title="Сбросить выделение" ${rateSelection ? '' : 'disabled'}>↺</button>
+  </div>
   <div class="s rate-help">Проведите по графику, чтобы выбрать период</div><div class="rcs">${cs}</div></div>`;
 }
 function fxChgBlock() {
-  const { d1, d2 } = rpRange(),
+  const { d1, d2 } = rateSelection || rpRange(),
     CS = ['USD', 'EUR', 'BYN', 'RUB'],
     v = (a, b, d) => bnk(a, d) / bnk(b, d);
   return `<div class="card big"><div class="cap">Как менялись курсы, ${dstr(d1)} — ${dstr(d2)}${ni('Как изменилась стоимость валюты в строке, если измерять её в валюте столбца. Например, строка EUR, столбец USD: +5% значит, что евро подорожал к доллару на 5%.')}</div>
