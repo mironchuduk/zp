@@ -948,14 +948,16 @@ function numericFields() {
     if (el.closest('button,select,[data-plot],.income-axis,.cap,.seg,.live-head,.tk>span:first-child'))
       continue;
     const bare = el.matches('.dist-total, .hs:first-child small, tr[data-y] td:nth-child(6)');
+    const rate = el.matches('.rate-value, .rate-tick, [data-b="fxavg"] td:not(:first-child)');
     const matches = [];
-    for (const m of text.matchAll(token)) {
+    // Exchange rates have no currency suffix and may contain four decimal places.
+    for (const m of text.matchAll(rate ? /[+-]?\d+(?:[.,]\d+)?/g : token)) {
       const end = m.index + m[0].length;
       const tail = text.slice(end);
       if (/^\s*BYN\s*\(≈/.test(tail)) continue;
       const percent = /^%/.test(tail);
       const money = /^\s*(?:[$€₽]|BYN\b)/.test(tail);
-      if (!percent && !money && !(bare && !tail.trim()) && !el.matches('.tkc') && text[m.index - 1] !== '×')
+      if (!rate && !percent && !money && !(bare && !tail.trim()) && !el.matches('.tkc') && text[m.index - 1] !== '×')
         continue;
       const raw = m[0].replace(/\s/g, '');
       const value = Number(decimal === ',' ? raw.replace(',', '.') : raw.replaceAll(',', ''));
@@ -1017,10 +1019,10 @@ function numberSteps(before, after, steps) {
   }
 }
 
-// Step charts and donut segments keep the same topology across currencies.
+// Rate curves, step charts and donut segments keep the same topology across currencies.
 function chartGeometry() {
   const result = new Map();
-  for (const el of document.querySelectorAll('#main .salary-chart polyline, #main .dist circle')) {
+  for (const el of document.querySelectorAll('#main .salary-chart polyline, #main .rate-chart polyline, #main .dist circle')) {
     const attrs = el.localName === 'circle' ? ['stroke-dasharray', 'stroke-dashoffset'] : ['points'];
     for (const attr of attrs) {
       const text = el.getAttribute(attr);
@@ -1123,7 +1125,7 @@ cs.onchange = async () => {
   st.cur = cs.value;
   localStorage.cur = st.cur;
   if (ME || !useApi()) {
-    const pending = loadReport(!!D || !!before?.plots.size);
+    const pending = loadReport(!!D || !!before?.plots.size || !!before?.geometry.size);
     const version = reportVersion;
     await pending;
     if (before && D && version === reportVersion && view === section) animateCurrency(before);
