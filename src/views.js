@@ -1066,7 +1066,7 @@ function fxLineBlock() {
       const col = COL[i];
       const value = rateSelection ? rateSummary(c, rateSelection.d1, rateSelection.d2)
         : `${rateFormat(marketRate(c, d2))} <span class="s">${pc(marketRate(c, d2) / marketRate(c, d1) - 1)}</span>`;
-      return `<div><div class="cap"><i class="dot" style="background:${col}"></i>1 ${st.cur} = ${c}</div><div class="v rate-value" data-rate="${c}">${value}</div>${rateChart(c, d1, d2, col)}</div>`;
+      return `<div><div class="cap"><i class="dot" style="background:${col}"></i>1 ${st.cur} = ${c}</div><div class="v rate-value" data-rate="${c}">${value}</div><div class="rate-plot">${rateChart(c, d1, d2, col)}</div></div>`;
     })
     .join('');
   return `<div class="card big"><div class="cap">Динамика курса: сколько стоит 1 ${st.cur}${ni('Курсы НБ РБ за единицу выбранной валюты. Выберите период кнопкой или выделите его на графике.')}</div><div class="seg" style="margin:12px 0">${seg}</div>

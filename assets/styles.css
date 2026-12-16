@@ -1473,8 +1473,11 @@ svg {
 }
 
 /* Область выбора периода на графике курса и управление сбросом. */
+.rate-plot {
+  /* Отключаем прокрутку с первого касания графика, чтобы браузер не прервал выделение. */
+  touch-action: none;
+}
 .rate-chart {
-  touch-action: pan-y pinch-zoom;
   cursor: crosshair;
   user-select: none;
   -webkit-user-select: none;
