@@ -1102,8 +1102,11 @@ function numericFields() {
   const result = new Map();
   if (view === 'data') return result;
   const walker = document.createTreeWalker($('#main'), NodeFilter.SHOW_TEXT);
-  const token = /[+-]?\d+(?:[\u00a0\u202f, ]\d{3})*(?:[.,]\d+)?/g;
   const decimal = DS();
+  // Запятая в русской локали — десятичный разделитель даже при четырёх знаках после неё.
+  const token = decimal === ','
+    ? /[+-]?\d+(?:[\u00a0\u202f ]\d{3})*(?:,\d+)?/g
+    : /[+-]?\d+(?:[\u00a0\u202f, ]\d{3})*(?:\.\d+)?/g;
   let node;
   while ((node = walker.nextNode())) {
     const text = node.data;
