@@ -316,17 +316,15 @@ function home() {
     details = m ? incomeParts(m, visible, showBonuses) : [],
     /** Нормирует показатель, сохраняя отсутствие данных отдельно от нулевого дохода. */
     dv = (x) => (x == null ? null : x / dd);
-  const o = [
+  /** Формирует кнопку фильтра обзора и отмечает выбранный период. */
+  const periodButton = (value, label) =>
+    `<button class="${value === per ? 'on' : ''}" data-p="${value}">${label}</button>`;
+  const presets = [
     ['now', 'Сейчас'],
     ['12', '12 месяцев'],
     ['all', 'Всё время'],
-    ...yrs
-      .slice()
-      .reverse()
-      .map((y) => [String(y), String(y)]),
-  ]
-    .map(([v, t]) => `<button class="${String(v) == per ? 'on' : ''}" data-p="${v}">${t}</button>`)
-    .join('');
+  ].map(([value, label]) => periodButton(value, label)).join('');
+  const yearButtons = yrs.slice().reverse().map((y) => periodButton(String(y), y)).join('');
   const now = per == 'now',
     S = now
       ? { am: D.salNow, hr: D.rateNow, ay: D.salNow * 12 }
@@ -366,7 +364,7 @@ function home() {
     rb = D.rec.i;
   while (ra > 0 && Mx[ra - 1].tot >= th) ra--;
   while (rb < Mx.length - 1 && Mx[rb + 1].tot >= th) rb++;
-  const html = `<h2>Обзор</h2>${B('hero', `<div class="hero"><div class="seg">${o}${now ? '<span class="s" style="margin-left:10px">без премий</span>' : ''}</div><div class="hr">${hs('в час', n2(S.hr) + '\u00a0' + sym(), now ? '12 мес.: ' + n2(l.hr) : 'сейчас: ' + n2(D.rateNow))}${hs('в день', $$(dv(S.am)), now ? '12 мес.: ' + $$(dv(l.am)) : 'сейчас: ' + $$(dv(D.salNow)))}${hs('в месяц', $$(S.am), now ? '12 мес.: ' + $$(l.am) : 'сейчас: ' + $$(D.salNow))}${hs('в год', $$(S.ay), now ? '12 мес.: ' + $$(l.ay) : 'сейчас: ' + $$(D.salNow * 12))}</div></div>`)}${B('kpi', `<div class="grid" data-g="kpi">${card('⌛', 'Общий стаж', expStr(A.mo), 'с ' + mname(D.M[0]))}${card('∑', 'Всего', $$(A.t), 'за ' + fm(A.mo) + ' мес. работы')}${card(sym(), 'Сейчас', $$(D.salNow), 'в месяц, ставка ' + n2(D.rateNow) + ' ' + sym() + '/ч')}${card('★', 'Самый долгий стаж', D.longest.name, fm(D.longest.mo) + ' мес.')}${card('◎', 'Принесла больше всего', bestC.name, $$(bestC.t) + ' · ' + pct(bestC.share))}${card('↑', 'Максимальная зарплата', mxs ? $$(mxs.v) : '—', mxs ? mxs.c + ', ' + mname(mxs.m) : 'пока нет полного месяца')}${card('▲', 'Рекорд месяца', $$(D.rec.tot), ra == rb ? mname(D.rec) : mname(D.M[ra]) + ' — ' + mname(D.M[rb]) + ' · ' + (rb - ra + 1) + ' мес. подряд')}${card('◆', 'Лучший год', String(bestY.y), $$(bestY.t))}</div>`)}${B(
+  const html = `<h2>Обзор</h2>${B('hero', `<div class="hero"><div class="seg overview-periods"><div class="overview-presets">${presets}</div><div class="overview-years">${yearButtons}</div>${now ? '<span class="s overview-period-note">без премий</span>' : ''}</div><div class="hr">${hs('в час', n2(S.hr) + '\u00a0' + sym(), now ? '12 мес.: ' + n2(l.hr) : 'сейчас: ' + n2(D.rateNow))}${hs('в день', $$(dv(S.am)), now ? '12 мес.: ' + $$(dv(l.am)) : 'сейчас: ' + $$(dv(D.salNow)))}${hs('в месяц', $$(S.am), now ? '12 мес.: ' + $$(l.am) : 'сейчас: ' + $$(D.salNow))}${hs('в год', $$(S.ay), now ? '12 мес.: ' + $$(l.ay) : 'сейчас: ' + $$(D.salNow * 12))}</div></div>`)}${B('kpi', `<div class="grid" data-g="kpi">${card('⌛', 'Общий стаж', expStr(A.mo), 'с ' + mname(D.M[0]))}${card('∑', 'Всего', $$(A.t), 'за ' + fm(A.mo) + ' мес. работы')}${card(sym(), 'Сейчас', $$(D.salNow), 'в месяц, ставка ' + n2(D.rateNow) + ' ' + sym() + '/ч')}${card('★', 'Самый долгий стаж', D.longest.name, fm(D.longest.mo) + ' мес.')}${card('◎', 'Принесла больше всего', bestC.name, $$(bestC.t) + ' · ' + pct(bestC.share))}${card('↑', 'Максимальная зарплата', mxs ? $$(mxs.v) : '—', mxs ? mxs.c + ', ' + mname(mxs.m) : 'пока нет полного месяца')}${card('▲', 'Рекорд месяца', $$(D.rec.tot), ra == rb ? mname(D.rec) : mname(D.M[ra]) + ' — ' + mname(D.M[rb]) + ' · ' + (rb - ra + 1) + ' мес. подряд')}${card('◆', 'Лучший год', String(bestY.y), $$(bestY.t))}</div>`)}${B(
     'month',
     `<div class="card big"><div class="cap">Доход по месяцам</div><div class="leg" style="margin:8px 0">${incomeLegend(ms, showBonuses)}</div>${chart(
       ms,

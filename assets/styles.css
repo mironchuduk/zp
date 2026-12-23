@@ -608,6 +608,13 @@ circle[data-tip]:hover {
   background: var(--ink);
   color: var(--card);
 }
+.overview-presets,
+.overview-years {
+  display: contents;
+}
+.overview-period-note {
+  margin-left: 10px;
+}
 .pop {
   position: fixed;
   z-index: 30;
@@ -908,6 +915,9 @@ svg {
   }
 }
 @media (max-width: 760px) {
+  :root {
+    --nav-bottom: max(10px, env(safe-area-inset-bottom));
+  }
   h2 {
     flex-wrap: wrap;
     gap: 4px 8px;
@@ -933,7 +943,7 @@ svg {
   }
   .wrap {
     grid-template-columns: minmax(0, 1fr);
-    padding: 68px 14px calc(96px + env(safe-area-inset-bottom));
+    padding: 68px 14px calc(86px + var(--nav-bottom));
     gap: 12px;
   }
   .auth .wrap {
@@ -993,7 +1003,7 @@ svg {
     position: fixed;
     left: 10px;
     right: 10px;
-    bottom: calc(10px + env(safe-area-inset-bottom));
+    bottom: var(--nav-bottom);
     z-index: 25;
     padding: 6px;
     border-radius: 24px;
@@ -1032,7 +1042,7 @@ svg {
     position: fixed;
     left: 12px;
     right: 12px;
-    bottom: calc(86px + env(safe-area-inset-bottom));
+    bottom: calc(76px + var(--nav-bottom));
     z-index: 35;
     max-height: 62vh;
     overflow: auto;
@@ -1070,6 +1080,35 @@ svg {
   }
   .seg button {
     flex: none;
+  }
+  .overview-periods {
+    display: grid;
+    gap: 8px;
+    overflow: visible;
+    margin: 0;
+    padding: 0;
+  }
+  .overview-presets {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .overview-years {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+  }
+  .overview-periods button {
+    min-height: 44px;
+    padding-inline: 5px;
+  }
+  .overview-years button {
+    min-width: 44px;
+  }
+  .overview-period-note {
+    margin-left: 0;
+    text-align: center;
   }
   .hr {
     grid-template-columns: 1fr 1fr;
@@ -1443,7 +1482,7 @@ svg {
 }
 @media (max-width: 760px) {
   #previewStatus:not([hidden]) {
-    bottom: calc(96px + env(safe-area-inset-bottom));
+    bottom: calc(86px + var(--nav-bottom));
   }
 }
 @media (prefers-reduced-motion: no-preference) {
