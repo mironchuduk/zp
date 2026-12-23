@@ -1021,6 +1021,8 @@ const hideTip = () => {
   tip.style.display = 'none';
   clearMark();
 };
+// Подсказка позиционируется в окне и теряет привязку при прокрутке страницы или вложенного блока.
+window.addEventListener('scroll', hideTip, { capture: true, passive: true });
 /** На сенсорном экране ищет точку под пальцем при движении по графику. */
 document.addEventListener(
   'touchmove',

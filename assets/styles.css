@@ -1079,6 +1079,12 @@ svg {
   .seg button {
     flex: none;
   }
+  .det .seg {
+    flex-wrap: wrap;
+    margin-inline: 0;
+    padding: 0;
+    overflow: visible;
+  }
   .overview-periods {
     display: grid;
     gap: 8px;
