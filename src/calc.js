@@ -177,6 +177,7 @@
    * @param {IncomeRow[]} R Строки CSV или результат преобразования записей API в toRow.
    * @param {Object} o Параметры расчёта.
    * @param {Date} [o.now] Дата среза. По умолчанию используется текущая дата.
+   * @param {boolean} [o.deferTodaySalary=false] Учитывать оклад за сегодня только в живом счётчике до конца смены.
    * @param {number} o.hours Норма часов за полный рабочий месяц.
    * @param {number} o.infl Запасная годовая инфляция в долях единицы.
    * @param {Function} [o.fx] Множитель для пары (валюта записи, номер дня UTC).
@@ -227,7 +228,8 @@
     const cv = cos.map(() => new Uint8Array(T)),
       sal = cos.map(() => Array(n).fill(0)),
       pr = cos.map(() => Array(n).fill(0));
-    // зарплата: пропорционально дням месяца, в которые человек числился в компании
+    let pendingSalary = 0;
+    // Зарплата пропорциональна отработанным дням месяца.
     R.forEach((r) => {
       if (r.p || r.gig) return;
       const k = cos.indexOf(r.c),
@@ -238,8 +240,12 @@
         cv[k][d - fd] = 1;
         const i = dm[d - fd],
           v = (r.a * fx(r.cur, d)) / md[i];
-        sal[k][i] += v;
-        dtot[d - fd] += v;
+        if (o.deferTodaySalary && d === td) {
+          pendingSalary += v;
+        } else {
+          sal[k][i] += v;
+          dtot[d - fd] += v;
+        }
       }
     });
     // премия: если указан период (Начало и Конец), делится по дням работы в этой компании внутри периода;
@@ -270,6 +276,8 @@
         dtot[q - fd] += amt;
       }
     });
+    // Премии уже распределены по графику оклада. В итогах занятости учитываем завершённые дни оклада.
+    if (o.deferTodaySalary) for (const days of cv) days[td - fd] = 0;
     // Разовые работы распределяются независимо от графика оклада.
     /** Дни оклада фиксируются до добавления подработок, чтобы отдельно оценивать полноту месяца на основной работе. */
     const jobs = cos.map(() => Array(n).fill(0)),
@@ -406,6 +414,7 @@
       f,
       M,
       completedMonths: M.filter((m) => m.idx < cur),
+      pendingSalary: { day: td, amount: pendingSalary },
       C,
       first,
       cur,
@@ -514,7 +523,8 @@
   function liveTotals(report, clock) {
     const { day, progress } = clock;
     const periods = livePeriods(clock);
-    const full = report.daySum(day, day);
+    const pending = report.pendingSalary;
+    const full = report.daySum(day, day) + (pending?.day === day ? pending.amount : 0);
     const today = full * progress;
     /** Добавляет к завершённым дням ровно одну заработанную часть текущего дня. */
     const since = (start) => report.daySum(start, day - 1) + today;

@@ -2,7 +2,14 @@
 
 /** Пересчитывает модель из исходных строк с текущими настройками и курсами. */
 function calc() {
-  D = Calc.compute(R, { now: reportDate, hours: st.h, infl: st.i / 100, fx, cpi });
+  D = Calc.compute(R, {
+    now: reportDate,
+    deferTodaySalary: deferTodaySalary(reportClock),
+    hours: st.h,
+    infl: st.i / 100,
+    fx,
+    cpi,
+  });
 }
 /** Выбирает месяцы графика. В режиме «Сейчас» график сохраняет всю историю. */
 function range() {
@@ -160,8 +167,8 @@ const plab = () =>
 /** Оценивает влияние валютных колебаний, сравнивая фактический доход с доходом по курсам начала периода. */
 function fxEff(ms) {
   const ref = dayOf(new Date(Math.floor(ms[0].idx / 12), ms[0].idx % 12, 1)),
-    today = dayOf(new Date()),
-    O = { hours: st.h, infl: st.i / 100 },
+    today = dayOf(reportDate),
+    O = { now: reportDate, deferTodaySalary: deferTodaySalary(reportClock), hours: st.h, infl: st.i / 100 },
     cs = [...new Set(R.map((r) => r.cur))].filter((c) => c != st.cur),
     act = ms.reduce((a, m) => a + m.tot, 0),
     /** Повторяет расчёт с заданной функцией курса и суммирует только исследуемые месяцы. */
@@ -217,7 +224,7 @@ function premBlock(ms) {
 }
 /** Сравнивает доходы за сопоставимые интервалы с поправкой на инфляцию. */
 function growthBlock() {
-  const t = new Date(),
+  const t = reportDate,
     cy = t.getFullYear(),
     tm = t.getMonth(),
     td = t.getDate(),
