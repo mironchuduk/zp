@@ -172,11 +172,9 @@ function applySettings(s) {
   setTheme(localStorage.theme || document.documentElement.dataset.theme || 'light');
   lastSnap = snap();
 }
-let liveTimer, reportDate;
-/** Для счётчика выбирает минскую дату, для остальных разделов — локальную. */
-function reportNow() {
-  return view === 'live' ? Calc.minskTime().date : new Date();
-}
+let liveTimer, reportTimer, reportClock, reportDate;
+/** Определяет, нужно ли отложить начисление оклада за текущий будний день. */
+const deferTodaySalary = (clock) => !clock.weekend && clock.progress < 1;
 let reportVersion = 0,
   reportMessage = '',
   csvRows = null;
@@ -193,7 +191,8 @@ function rebuild(keepView = false) {
  */
 async function refreshReport(rows, keepView = false) {
   const version = ++reportVersion;
-  reportDate = reportNow();
+  reportClock = Calc.minskTime();
+  reportDate = reportClock.date;
   R = Calc.started(rows, reportDate);
   D = null;
   updTime = null;
@@ -255,7 +254,7 @@ async function startWith(j, cached) {
     D &&
     cached &&
     JSON.stringify(cached) === JSON.stringify(j.entries) &&
-    dayOf(reportDate) === dayOf(reportNow());
+    reportClock.day === Calc.minskTime().day;
   const previous = snap();
   Api.rememberReport(j.entries);
   ME = j.user;
@@ -586,6 +585,7 @@ function previewMode(active) {
 function resetReport() {
   reportVersion++;
   clearInterval(liveTimer);
+  clearTimeout(reportTimer);
   cancelAnimationFrame(currencyFrame);
   previewMode(false);
   closeForm();
@@ -726,13 +726,25 @@ function fitDistTotal(el, previous = '') {
 /** Повторяет измерение, когда браузер заменил запасной шрифт загруженным. */
 document.fonts?.addEventListener('loadingdone', () => fitDistTotal($('.dist-total')));
 
-/** Проверяет смену даты, выводит нужную страницу и синхронизирует инструменты настройки. */
+/** Пересчитывает отчёт в конце смены и при смене даты по Минску. */
 function draw() {
   // Завершение выделения само перерисует страницу. Пока палец на графике, сохраняем его SVG.
   if (view === 'market' && rateDrag?.active) return;
   cancelAnimationFrame(currencyFrame);
   clearInterval(liveTimer);
-  if (D && dayOf(reportDate) !== dayOf(reportNow())) return loadReport();
+  clearTimeout(reportTimer);
+  if (D) {
+    const now = new Date();
+    const clock = Calc.minskTime(now);
+    if (reportClock.day !== clock.day) return loadReport();
+    const pending = deferTodaySalary(clock);
+    if (pending !== deferTodaySalary(reportClock)) {
+      reportClock = clock;
+      calc();
+    }
+    const boundary = pending ? 18 * 3600 : 24 * 3600;
+    reportTimer = setTimeout(draw, (boundary - clock.seconds) * 1000 - now.getMilliseconds());
+  }
   renderView();
   fitDistTotal($('.dist-total'));
   updateLayoutTools();

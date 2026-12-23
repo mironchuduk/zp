@@ -36,6 +36,31 @@ test('Доход с начала недели, месяца и года вклю
   assert.equal(weekend.week, 720);
 });
 
+/** Сверяет отчёт и счётчик на границах дня, сохраняя распределение премии и подработки. */
+test('Оклад попадает в отчёт в 18:00 по Минску, а в счётчик — по мере работы', () => {
+  const data = rows(
+    'Компания,Тип,Начало,Конец,Сумма,Валюта\nA,Зарплата,01.12.2026,,2300,USD\nA,Премия,10.12.2026,11.12.2026,40,USD\nB,Подработка,11.12.2026,11.12.2026,200,USD',
+  );
+  for (const [time, salary, live] of [
+    ['2026-12-10T21:00:00', 0, 0],
+    ['2026-12-11T11:00:00', 0, 160],
+    ['2026-12-11T14:59:59', 0, 320 * (1 - 1 / 28800)],
+    ['2026-12-11T15:00:00', 100, 320],
+  ]) {
+    const c = clock(time);
+    const report = compute(data, {
+      hours: 170, infl: 0, now: c.date, deferTodaySalary: c.progress < 1,
+    });
+    assert.equal(report.M[0].salT, 800 + salary);
+    assert.equal(report.C.find((company) => company.name === 'A').sal, 800 + salary);
+    assert.equal(report.daySum(c.day, c.day), 220 + salary);
+    assert.equal(report.daySum(c.day - 1, c.day - 1), 120);
+    assert.equal(report.all.t, 1040 + salary);
+    assert.equal(report.salNow, 2300);
+    assert.ok(Math.abs(liveTotals(report, c).today - live) < 1e-9);
+  }
+});
+
 /** Проверяет доли отработанного времени в пятницу, в выходные и при переходе в новый год. */
 test('Прогресс рабочих периодов по Минску, включая выходные и смену года', () => {
   /** Обнуляет доход через daySum, чтобы проверить прогресс независимо от выплат. */
